@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="rule_it_service_company" model="ir.rule">
+            <field name="name">IT services: allowed companies</field>
+            <field name="model_id" ref="model_it_service"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="groups" eval="[(4, ref('group_it_user'))]"/>
+        </record>
+        <record id="rule_it_category_company" model="ir.rule">
+            <field name="name">IT categories: allowed companies</field>
+            <field name="model_id" ref="model_it_category"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="groups" eval="[(4, ref('group_it_user'))]"/>
+        </record>
+        <record id="rule_it_priority_matrix_company" model="ir.rule">
+            <field name="name">IT priority rules: allowed companies</field>
+            <field name="model_id" ref="model_it_priority_matrix"/>
+            <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+            <field name="groups" eval="[(4, ref('group_it_user'))]"/>
+        </record>
+    </data>
+</odoo>

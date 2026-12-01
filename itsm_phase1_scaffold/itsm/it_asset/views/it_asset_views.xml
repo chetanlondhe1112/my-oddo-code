@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_maintenance_equipment_form_it_asset" model="ir.ui.view">
+        <field name="name">maintenance.equipment.form.it.asset</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//group[@name='service_info_group']/group[1]" position="inside">
+                <field name="is_it_asset" groups="it_asset.group_it_asset_manager"/>
+                <field name="it_lifecycle_state"
+                       groups="it_asset.group_it_asset_manager"
+                       invisible="not is_it_asset"
+                       required="is_it_asset"/>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="IT Asset" name="it_asset"
+                      groups="it_asset.group_it_asset_manager"
+                      invisible="not is_it_asset">
+                    <group>
+                        <group>
+                            <field name="it_service_id"/>
+                            <field name="lot_id"
+                                   domain="[('product_id.tracking', '=', 'serial')]"/>
+                            <field name="purchase_order_id"/>
+                        </group>
+                        <group>
+                            <field name="account_asset_id"/>
+                            <field name="it_lifecycle_reason"
+                                   placeholder="Explain the lifecycle change"/>
+                        </group>
+                    </group>
+                    <separator string="Lifecycle History"/>
+                    <field name="it_lifecycle_log_ids" readonly="1">
+                        <list create="0" edit="0" delete="0">
+                            <field name="changed_at"/>
+                            <field name="previous_state"/>
+                            <field name="new_state"/>
+                            <field name="changed_by_id"/>
+                            <field name="reason"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_maintenance_equipment_list_it_asset" model="ir.ui.view">
+        <field name="name">maintenance.equipment.list.it.asset</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list/field[@name='name']" position="after">
+                <field name="it_lifecycle_state"
+                       optional="show"
+                       groups="it_asset.group_it_asset_manager"
+                       column_invisible="context.get('hide_it_asset_lifecycle')"/>
+                <field name="it_service_id"
+                       optional="hide"
+                       groups="it_asset.group_it_asset_manager"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="view_maintenance_equipment_search_it_asset" model="ir.ui.view">
+        <field name="name">maintenance.equipment.search.it.asset</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search/field[@name='category_id']" position="after">
+                <field name="it_lifecycle_state"
+                       groups="it_asset.group_it_asset_manager"/>
+                <field name="it_service_id"
+                       groups="it_asset.group_it_asset_manager"/>
+                <field name="lot_id" groups="it_asset.group_it_asset_manager"/>
+            </xpath>
+            <xpath expr="//search/group" position="inside">
+                <filter name="group_it_lifecycle_state"
+                        string="IT Lifecycle Status"
+                        domain="[]"
+                        context="{'group_by': 'it_lifecycle_state'}"
+                        groups="it_asset.group_it_asset_manager"/>
+            </xpath>
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="it_assets"
+                        string="IT Assets"
+                        domain="[('is_it_asset', '=', True)]"
+                        groups="it_asset.group_it_asset_manager"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="action_it_asset" model="ir.actions.act_window">
+        <field name="name">IT Assets</field>
+        <field name="res_model">maintenance.equipment</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_maintenance_equipment_list_it_asset"/>
+        <field name="search_view_id" ref="view_maintenance_equipment_search_it_asset"/>
+        <field name="domain">[('is_it_asset', '=', True)]</field>
+        <field name="context">{'default_is_it_asset': True, 'search_default_it_assets': 1}</field>
+    </record>
+</odoo>

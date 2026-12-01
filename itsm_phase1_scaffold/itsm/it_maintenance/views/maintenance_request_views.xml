@@ -1,0 +1,273 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="maintenance_request_view_form_it_maintenance" model="ir.ui.view">
+        <field name="name">maintenance.request.form.mms.maintenance</field>
+        <field name="model">maintenance.request</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_request_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="action_mms_open_reschedule_wizard" type="object" string="Reschedule"
+                        invisible="not mms_is_machinery or done or not id"
+                        groups="it_maintenance.group_it_maintenance_technician"/>
+                <field name="mms_acknowledged_at" invisible="1"/>
+                <field name="mms_needs_handback" invisible="1"/>
+                <button name="action_mms_acknowledge" type="object" string="Acknowledge" class="btn-primary"
+                        invisible="not mms_is_machinery or done or not id or mms_acknowledged_at or maintenance_type != 'corrective'"
+                        groups="it_maintenance.group_it_maintenance_technician"/>
+                <button name="action_mms_confirm_restart" type="object" string="Confirm Restart" class="btn-primary"
+                        invisible="not mms_needs_handback or not actual_end"
+                        groups="it_maintenance.group_mms_prod_supervisor,it_maintenance.group_mms_prod_head,it_maintenance.group_it_maintenance_manager"/>
+            </xpath>
+            <xpath expr="//form/sheet" position="before">
+                <div class="alert alert-warning mb-0" role="alert"
+                     invisible="not mms_needs_handback or not actual_end">
+                    Repair finished. Production must run a trial and press <strong>Confirm Restart</strong>
+                    before this work order can close.
+                </div>
+            </xpath>
+            <xpath expr="//field[@name='equipment_id']" position="after">
+                <field name="mms_is_machinery" invisible="1"/>
+                <field name="mms_machine_lifecycle_stage" invisible="not mms_is_machinery"
+                       widget="badge" string="Machine Stage"/>
+                <field name="mms_machine_stopped" invisible="not mms_is_machinery"/>
+            </xpath>
+            <xpath expr="//form/sheet/notebook" position="inside">
+                <page string="MMS Maintenance Execution" name="it_maintenance_execution"
+                      invisible="not mms_is_machinery">
+                    <group>
+                        <group string="Breakdown">
+                            <field name="failure_datetime"/>
+                            <field name="failure_severity"/>
+                            <field name="root_cause" required="done and maintenance_type == 'corrective'"/>
+                        </group>
+                        <group string="Execution">
+                            <field name="actual_start" required="done"/>
+                            <field name="actual_end" required="done"/>
+                            <field name="mms_technician_count"/>
+                            <field name="work_duration_hours" widget="float_time" readonly="1"/>
+                            <field name="labor_hours" widget="float_time" readonly="1"/>
+                            <field name="downtime_hours" widget="float_time" readonly="1"/>
+                            <field name="maintenance_cost"/>
+                            <field name="company_currency_id" invisible="1"/>
+                            <field name="parts_product_ids" widget="many2many_tags"/>
+                        </group>
+                    </group>
+                    <group>
+                        <group string="Schedule">
+                            <field name="it_maintenance_plan_id" readonly="1"/>
+                            <field name="mms_plan_due_date" invisible="not it_maintenance_plan_id"/>
+                            <field name="mms_original_schedule_date"/>
+                            <field name="mms_reschedule_count"/>
+                            <field name="mms_last_reschedule_reason" invisible="not mms_last_reschedule_reason"/>
+                        </group>
+                        <group string="Notifications">
+                            <field name="mms_machine_group_id"/>
+                            <field name="mms_reminder_sent"/>
+                            <field name="it_overdue_notified"/>
+                        </group>
+                    </group>
+                    <group invisible="maintenance_type != 'corrective'">
+                        <group string="Response and SLA">
+                            <field name="mms_sla_state" widget="badge"
+                                   decoration-success="mms_sla_state in ('on_track', 'met')"
+                                   decoration-danger="mms_sla_state in ('response_breached', 'restore_breached', 'missed')"/>
+                            <field name="mms_response_deadline"/>
+                            <field name="mms_restore_deadline"/>
+                            <field name="mms_acknowledged_by_id"/>
+                            <field name="mms_ack_hours" widget="float_time"/>
+                            <field name="mms_escalation_level" invisible="not mms_escalation_level"/>
+                        </group>
+                        <group string="Restart (Production)" invisible="not mms_machine_stopped">
+                            <field name="mms_handback_note" placeholder="e.g. Trial of 20 parts OK"/>
+                            <field name="mms_handback_by_id"/>
+                            <field name="mms_handback_at"/>
+                            <field name="mms_shift_check_id" invisible="not mms_shift_check_id"/>
+                        </group>
+                    </group>
+                    <group string="Resolution">
+                        <field name="resolution_notes" nolabel="1" colspan="2"/>
+                    </group>
+                </page>
+                <page string="Spares" name="mms_spares" invisible="not mms_is_machinery">
+                    <field name="mms_spare_line_ids" readonly="done">
+                        <list editable="bottom" decoration-info="state == 'requested'"
+                              decoration-danger="state == 'unavailable'" decoration-muted="state == 'issued'">
+                            <field name="product_id"/>
+                            <field name="description"/>
+                            <field name="quantity"/>
+                            <field name="state" widget="badge"/>
+                            <field name="requested_by_id" widget="many2one_avatar_user" optional="show"/>
+                            <field name="issued_by_id" widget="many2one_avatar_user" optional="show"/>
+                            <field name="stores_note" optional="show"/>
+                            <button name="action_issue" type="object" string="Issue" icon="fa-check"
+                                    invisible="state != 'requested' or not id"
+                                    groups="it_maintenance.group_mms_stores,it_maintenance.group_it_maintenance_manager"/>
+                            <button name="action_unavailable" type="object" string="Not Available" icon="fa-times"
+                                    invisible="state != 'requested' or not id"
+                                    groups="it_maintenance.group_mms_stores,it_maintenance.group_it_maintenance_manager"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="maintenance_request_view_form_mms" model="ir.ui.view">
+        <field name="name">maintenance.request.form.mms.equipment.domain</field>
+        <field name="model">maintenance.request</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_request_view_form"/>
+        <field name="mode">primary</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='equipment_id']" position="attributes">
+                <attribute name="domain">[('is_mms_asset', '=', True), ('mms_lifecycle_stage', '!=', 'disposed')]</attribute>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="maintenance_request_view_list_mms" model="ir.ui.view">
+        <field name="name">maintenance.request.list.mms</field>
+        <field name="model">maintenance.request</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <list string="Machinery Maintenance Work" decoration-danger="not done and schedule_date and schedule_date &lt; now"
+                  decoration-muted="done or archive">
+                <field name="name"/>
+                <field name="equipment_id"/>
+                <field name="mms_machine_group_id" optional="show"/>
+                <field name="maintenance_type" optional="show"/>
+                <field name="mms_machine_stopped" optional="show" widget="boolean"/>
+                <field name="mms_sla_state" optional="show" widget="badge"
+                       decoration-danger="mms_sla_state in ('response_breached', 'restore_breached', 'missed')"
+                       decoration-success="mms_sla_state in ('on_track', 'met')"/>
+                <field name="schedule_date"/>
+                <field name="mms_reschedule_count" optional="hide"/>
+                <field name="maintenance_team_id" optional="show"/>
+                <field name="user_id" widget="many2one_avatar_user"/>
+                <field name="stage_id"/>
+                <field name="downtime_hours" optional="hide" sum="Total"/>
+                <field name="maintenance_cost" optional="hide" sum="Total"/>
+                <field name="company_currency_id" column_invisible="1"/>
+                <field name="done" column_invisible="1"/>
+                <field name="archive" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="maintenance_request_view_search_mms" model="ir.ui.view">
+        <field name="name">maintenance.request.search.mms</field>
+        <field name="model">maintenance.request</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_request_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <field name="mms_machine_group_id"/>
+                <field name="it_maintenance_plan_id"/>
+                <separator/>
+                <filter name="mms_machine_stopped" string="Machine Stopped"
+                        domain="[('mms_machine_stopped', '=', True)]"/>
+                <filter name="mms_rescheduled" string="Rescheduled"
+                        domain="[('mms_reschedule_count', '&gt;', 0)]"/>
+                <filter name="mms_from_plan" string="From Preventive Plan"
+                        domain="[('it_maintenance_plan_id', '!=', False)]"/>
+                <group>
+                    <filter name="group_mms_machine_group" string="Machine Group"
+                            context="{'group_by': 'mms_machine_group_id'}"/>
+                    <filter name="group_mms_plan" string="Preventive Plan"
+                            context="{'group_by': 'it_maintenance_plan_id'}"/>
+                </group>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="maintenance_request_view_calendar_mms" model="ir.ui.view">
+        <field name="name">maintenance.request.calendar.mms</field>
+        <field name="model">maintenance.request</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <calendar string="Scheduled Machinery Maintenance" date_start="schedule_date" date_stop="schedule_end"
+                      color="mms_machine_group_id" mode="week" event_open_popup="1" quick_create="0">
+                <field name="equipment_id"/>
+                <field name="mms_machine_group_id" filters="1"/>
+                <field name="user_id" filters="1"/>
+                <field name="maintenance_type"/>
+                <field name="stage_id"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="maintenance_request_action_it_maintenance" model="ir.actions.act_window">
+        <field name="name">Maintenance Work</field>
+        <field name="res_model">maintenance.request</field>
+        <field name="view_mode">kanban,list,form,calendar,pivot,graph</field>
+        <field name="domain">[('mms_is_machinery', '=', True)]</field>
+        <field name="search_view_id" ref="maintenance.hr_equipment_request_view_search"/>
+        <field name="context">{'search_default_active': True}</field>
+    </record>
+    <record id="maintenance_request_action_list_mms" model="ir.actions.act_window.view">
+        <field name="sequence" eval="2"/>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="maintenance_request_view_list_mms"/>
+        <field name="act_window_id" ref="maintenance_request_action_it_maintenance"/>
+    </record>
+    <record id="maintenance_request_action_form_mms" model="ir.actions.act_window.view">
+        <field name="sequence" eval="3"/>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="maintenance_request_view_form_mms"/>
+        <field name="act_window_id" ref="maintenance_request_action_it_maintenance"/>
+    </record>
+    <record id="maintenance_request_action_calendar_mms" model="ir.actions.act_window.view">
+        <field name="sequence" eval="4"/>
+        <field name="view_mode">calendar</field>
+        <field name="view_id" ref="maintenance_request_view_calendar_mms"/>
+        <field name="act_window_id" ref="maintenance_request_action_it_maintenance"/>
+    </record>
+
+    <record id="maintenance_request_action_mms_schedule" model="ir.actions.act_window">
+        <field name="name">Maintenance Schedule</field>
+        <field name="res_model">maintenance.request</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="view_id" ref="maintenance_request_view_calendar_mms"/>
+        <field name="domain">[('mms_is_machinery', '=', True), ('archive', '=', False)]</field>
+    </record>
+
+    <record id="maintenance_request_action_it_maintenance_analysis" model="ir.actions.act_window">
+        <field name="name">MMS Maintenance Analysis</field>
+        <field name="res_model">maintenance.request</field>
+        <field name="view_mode">pivot,graph,list,form</field>
+        <field name="domain">[('mms_is_machinery', '=', True)]</field>
+        <field name="context">{'search_default_active': True}</field>
+    </record>
+    <record id="maintenance_request_action_it_overdue" model="ir.actions.act_window">
+        <field name="name">Overdue Maintenance</field>
+        <field name="res_model">maintenance.request</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="view_id" ref="maintenance_request_view_list_mms"/>
+        <field name="domain">[('mms_is_machinery', '=', True), ('mms_is_overdue', '=', True)]</field>
+        <field name="context">{'search_default_group_mms_machine_group': 1}</field>
+    </record>
+
+    <record id="maintenance_request_view_pivot_it_maintenance" model="ir.ui.view">
+        <field name="name">maintenance.request.pivot.mms.maintenance</field>
+        <field name="model">maintenance.request</field>
+        <field name="arch" type="xml">
+            <pivot string="MMS Maintenance Analysis">
+                <field name="mms_machine_group_id" type="row"/>
+                <field name="maintenance_type" type="col"/>
+                <field name="maintenance_cost" type="measure"/>
+                <field name="labor_hours" type="measure"/>
+                <field name="downtime_hours" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="maintenance_request_view_graph_it_maintenance" model="ir.ui.view">
+        <field name="name">maintenance.request.graph.mms.maintenance</field>
+        <field name="model">maintenance.request</field>
+        <field name="arch" type="xml">
+            <graph string="Machinery Maintenance Cost and Downtime" type="bar">
+                <field name="equipment_id" type="row"/>
+                <field name="maintenance_cost" type="measure"/>
+                <field name="downtime_hours" type="measure"/>
+            </graph>
+        </field>
+    </record>
+</odoo>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mms_request_reschedule_wizard_view_form" model="ir.ui.view">
+        <field name="name">mms.request.reschedule.wizard.form</field>
+        <field name="model">mms.request.reschedule.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Reschedule Maintenance">
+                <group>
+                    <group>
+                        <field name="request_id"/>
+                        <field name="current_schedule_date"/>
+                        <field name="new_schedule_date"/>
+                    </group>
+                    <group invisible="not plan_id">
+                        <field name="plan_id"/>
+                        <field name="plan_schedule_basis"/>
+                        <field name="shift_plan" invisible="plan_schedule_basis != 'fixed'"/>
+                    </group>
+                </group>
+                <field name="reason" placeholder="Why is this work moving? e.g. Production run extended; shutdown window moved to Saturday."/>
+                <footer>
+                    <button name="action_confirm" type="object" string="Reschedule" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

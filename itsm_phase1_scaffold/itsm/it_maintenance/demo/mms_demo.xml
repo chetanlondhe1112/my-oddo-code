@@ -1,0 +1,769 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    MMS demo dataset: "Demo Precision Components Plant".
+
+    Every lifecycle stage, schedule and notification below is produced by the
+    module's own code (lifecycle engine, preventive scheduler, reminder and
+    overdue jobs, reschedule wizard). Nothing is written into the history
+    tables directly, so the demo also proves the business logic.
+
+    Dates are relative to the installation day. Load it on a NEW database
+    with the odoo-bin "with-demo" option (see the module README).
+-->
+<odoo>
+    <!-- ===== Currencies ================================================= -->
+    <!-- The plant works in INR; imported machines are bought in EUR or USD.
+         Rates are given as INR per unit (90 per EUR, 84 per USD); Odoo
+         derives its internal rate from that, whatever base the database's
+         other rates use. -->
+    <record id="base.INR" model="res.currency">
+        <field name="active" eval="True"/>
+    </record>
+    <record id="base.EUR" model="res.currency">
+        <field name="active" eval="True"/>
+    </record>
+    <record id="base.USD" model="res.currency">
+        <field name="active" eval="True"/>
+    </record>
+    <record id="base.main_company" model="res.company">
+        <field name="currency_id" ref="base.INR"/>
+    </record>
+    <record id="mms_demo_rate_eur" model="res.currency.rate">
+        <field name="name">2024-01-01</field>
+        <field name="currency_id" ref="base.EUR"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="inverse_company_rate">90</field>
+    </record>
+    <record id="mms_demo_rate_usd" model="res.currency.rate">
+        <field name="name">2024-01-01</field>
+        <field name="currency_id" ref="base.USD"/>
+        <field name="company_id" ref="base.main_company"/>
+        <field name="inverse_company_rate">84</field>
+    </record>
+
+    <!-- ===== People ===================================================== -->
+    <record id="mms_demo_user_manager" model="res.users">
+        <field name="name">Meera Kulkarni (Maintenance Manager)</field>
+        <field name="login">mms_manager</field>
+        <field name="password">mms_manager</field>
+        <field name="email">mms.manager@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_it_maintenance_manager'))]"/>
+    </record>
+    <record id="mms_demo_user_technician" model="res.users">
+        <field name="name">Ravi Patil (Mechanical Technician)</field>
+        <field name="login">mms_technician</field>
+        <field name="password">mms_technician</field>
+        <field name="email">mms.technician@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_it_maintenance_technician'))]"/>
+    </record>
+    <record id="mms_demo_user_electrician" model="res.users">
+        <field name="name">Anita Desai (Electrical Technician)</field>
+        <field name="login">mms_electrician</field>
+        <field name="password">mms_electrician</field>
+        <field name="email">mms.electrician@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_it_maintenance_technician'))]"/>
+    </record>
+
+    <!-- Plant roles: one login per role so the demo can switch user and
+         show the work changing hands. Password = login. -->
+    <record id="mms_demo_user_prod_head" model="res.users">
+        <field name="name">Anil Deshmukh (Production Head)</field>
+        <field name="login">mms_prod_head</field>
+        <field name="password">mms_prod_head</field>
+        <field name="email">mms.prod.head@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_mms_prod_head'))]"/>
+    </record>
+    <record id="mms_demo_user_supervisor" model="res.users">
+        <field name="name">Sunita Rao (Production Supervisor)</field>
+        <field name="login">mms_supervisor</field>
+        <field name="password">mms_supervisor</field>
+        <field name="email">mms.supervisor@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_mms_prod_supervisor'))]"/>
+    </record>
+    <record id="mms_demo_user_director" model="res.users">
+        <field name="name">Rajesh Menon (Managing Director)</field>
+        <field name="login">mms_director</field>
+        <field name="password">mms_director</field>
+        <field name="email">mms.director@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_mms_director'))]"/>
+    </record>
+    <record id="mms_demo_user_operator" model="res.users">
+        <field name="name">Rahul Jadhav (Machine Operator)</field>
+        <field name="login">mms_operator</field>
+        <field name="password">mms_operator</field>
+        <field name="email">mms.operator@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_mms_operator'))]"/>
+    </record>
+    <record id="mms_demo_user_plant_head" model="res.users">
+        <field name="name">Vikram Joshi (Plant Head)</field>
+        <field name="login">mms_plant_head</field>
+        <field name="password">mms_plant_head</field>
+        <field name="email">mms.plant.head@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_mms_plant_head'))]"/>
+    </record>
+    <record id="mms_demo_user_finance" model="res.users">
+        <field name="name">Priya Nair (Finance Controller)</field>
+        <field name="login">mms_finance</field>
+        <field name="password">mms_finance</field>
+        <field name="email">mms.finance@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_mms_finance'))]"/>
+    </record>
+    <record id="mms_demo_user_procurement" model="res.users">
+        <field name="name">Kiran Shah (Procurement Officer)</field>
+        <field name="login">mms_procurement</field>
+        <field name="password">mms_procurement</field>
+        <field name="email">mms.procurement@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_mms_procurement'))]"/>
+    </record>
+    <record id="mms_demo_user_stores" model="res.users">
+        <field name="name">Mahesh Pawar (Stores Keeper)</field>
+        <field name="login">mms_stores</field>
+        <field name="password">mms_stores</field>
+        <field name="email">mms.stores@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_mms_stores'))]"/>
+    </record>
+    <record id="mms_demo_user_quality" model="res.users">
+        <field name="name">Neha Iyer (Quality Inspector)</field>
+        <field name="login">mms_quality</field>
+        <field name="password">mms_quality</field>
+        <field name="email">mms.quality@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_mms_quality'))]"/>
+    </record>
+    <record id="mms_demo_user_ehs" model="res.users">
+        <field name="name">Arjun Mehta (Safety Officer)</field>
+        <field name="login">mms_ehs</field>
+        <field name="password">mms_ehs</field>
+        <field name="email">mms.ehs@example.com</field>
+        <field name="tz">Asia/Kolkata</field>
+        <field name="group_ids" eval="[Command.link(ref('it_maintenance.group_mms_ehs'))]"/>
+    </record>
+
+    <!-- ===== Teams (reminder lead time is set per team) ================== -->
+    <record id="mms_demo_team_mechanical" model="maintenance.team">
+        <field name="name">Mechanical Maintenance</field>
+        <field name="mms_reminder_days">2</field>
+        <field name="member_ids" eval="[Command.set([ref('mms_demo_user_technician'), ref('mms_demo_user_manager')])]"/>
+    </record>
+    <record id="mms_demo_team_electrical" model="maintenance.team">
+        <field name="name">Electrical &amp; Utilities</field>
+        <field name="mms_reminder_days">1</field>
+        <field name="member_ids" eval="[Command.set([ref('mms_demo_user_electrician'), ref('mms_demo_user_manager')])]"/>
+    </record>
+
+    <!-- ===== Master data ================================================= -->
+    <record id="mms_demo_category_press" model="maintenance.equipment.category">
+        <field name="name">Presses</field>
+    </record>
+    <record id="mms_demo_category_cnc" model="maintenance.equipment.category">
+        <field name="name">CNC Machines</field>
+    </record>
+    <record id="mms_demo_category_packaging" model="maintenance.equipment.category">
+        <field name="name">Packaging Machines</field>
+    </record>
+    <record id="mms_demo_category_utility" model="maintenance.equipment.category">
+        <field name="name">Plant Utilities</field>
+    </record>
+
+    <record id="mms_demo_vendor_acme" model="res.partner">
+        <field name="name">Acme Hydraulic Presses Pvt Ltd</field>
+        <field name="is_company" eval="True"/>
+    </record>
+    <record id="mms_demo_vendor_precision" model="res.partner">
+        <field name="name">Precision CNC Works</field>
+        <field name="is_company" eval="True"/>
+    </record>
+    <record id="mms_demo_vendor_packright" model="res.partner">
+        <field name="name">PackRight Systems</field>
+        <field name="is_company" eval="True"/>
+    </record>
+    <record id="mms_demo_vendor_flowair" model="res.partner">
+        <field name="name">FlowAir Compressors</field>
+        <field name="is_company" eval="True"/>
+    </record>
+
+    <record id="mms_demo_location_press_shop" model="stock.location">
+        <field name="name">Press Shop</field>
+        <field name="usage">internal</field>
+        <field name="location_id" ref="stock.stock_location_stock"/>
+    </record>
+    <record id="mms_demo_location_machining" model="stock.location">
+        <field name="name">Machining Bay</field>
+        <field name="usage">internal</field>
+        <field name="location_id" ref="stock.stock_location_stock"/>
+    </record>
+    <record id="mms_demo_location_packaging" model="stock.location">
+        <field name="name">Packaging Hall</field>
+        <field name="usage">internal</field>
+        <field name="location_id" ref="stock.stock_location_stock"/>
+    </record>
+    <record id="mms_demo_location_utility" model="stock.location">
+        <field name="name">Utility Room</field>
+        <field name="usage">internal</field>
+        <field name="location_id" ref="stock.stock_location_stock"/>
+    </record>
+
+    <!-- ===== Machine groups ============================================== -->
+    <record id="mms_demo_group_press" model="mms.machine.group">
+        <field name="name">Press Line A</field>
+        <field name="code">PLA</field>
+        <field name="sequence">10</field>
+        <field name="color">1</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_user_id" ref="mms_demo_user_technician"/>
+        <field name="description">Three presses feeding the stamping cell. Weekly lubrication and safety checks are done together during the Saturday shutdown window.</field>
+    </record>
+    <record id="mms_demo_group_cnc" model="mms.machine.group">
+        <field name="name">CNC Machining Cell</field>
+        <field name="code">CNC</field>
+        <field name="sequence">20</field>
+        <field name="color">4</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_user_id" ref="mms_demo_user_technician"/>
+    </record>
+    <record id="mms_demo_group_packaging" model="mms.machine.group">
+        <field name="name">Packaging Line 1</field>
+        <field name="code">PK1</field>
+        <field name="sequence">30</field>
+        <field name="color">10</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_user_id" ref="mms_demo_user_technician"/>
+    </record>
+    <record id="mms_demo_group_welding" model="mms.machine.group">
+        <field name="name">Welding Line W1</field>
+        <field name="code">WL1</field>
+        <field name="sequence">25</field>
+        <field name="color">4</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_user_id" ref="mms_demo_user_technician"/>
+        <field name="description">Robotic MIG welding cells for chassis brackets. Shared compressed-air and fume-extraction utilities. Planned shutdown window: Sunday 06:00-14:00.</field>
+    </record>
+
+    <!-- Spare parts Stores can issue against work orders -->
+    <record id="mms_demo_part_roller" model="product.product">
+        <field name="name">Wire-feed drive roller 1.2 mm</field>
+        <field name="default_code">SP-WF-ROL12</field>
+        <field name="type">consu</field>
+    </record>
+    <record id="mms_demo_part_liner" model="product.product">
+        <field name="name">Torch liner 3 m</field>
+        <field name="default_code">SP-TL-3M</field>
+        <field name="type">consu</field>
+    </record>
+    <record id="mms_demo_part_seal_kit" model="product.product">
+        <field name="name">HP-200 main cylinder seal kit</field>
+        <field name="default_code">SP-HP200-SK</field>
+        <field name="type">consu</field>
+    </record>
+
+    <record id="mms_demo_group_utility" model="mms.machine.group">
+        <field name="name">Plant Utilities</field>
+        <field name="code">UTL</field>
+        <field name="sequence">40</field>
+        <field name="color">7</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_electrical"/>
+        <field name="technician_user_id" ref="mms_demo_user_electrician"/>
+    </record>
+
+    <!-- ===== Machines: registered in Planned with complete master data === -->
+    <record id="mms_demo_machine_hp1" model="maintenance.equipment">
+        <field name="name">Hydraulic Press HP-200 #1</field>
+        <field name="is_mms_asset" eval="True"/>
+        <field name="category_id" ref="mms_demo_category_press"/>
+        <field name="mms_machine_type">production</field>
+        <field name="mms_criticality">critical</field>
+        <field name="mms_machine_group_id" ref="mms_demo_group_press"/>
+        <field name="mms_production_line">Press Line A</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_user_id" ref="mms_demo_user_technician"/>
+        <field name="partner_id" ref="mms_demo_vendor_acme"/>
+        <field name="partner_ref">ACME-PO-2025-118</field>
+        <field name="mms_manufacturer">Acme Hydraulic Presses</field>
+        <field name="mms_model_number">HP-200</field>
+        <field name="serial_no">HP200-24-0091</field>
+        <field name="mms_po_number">ACME-PO-2025-118</field>
+        <field name="location_id" ref="mms_demo_location_press_shop"/>
+        <field name="cost">4850000</field>
+        <field name="warranty_start_date" eval="(DateTime.today() - timedelta(days=360)).strftime('%Y-%m-%d')"/>
+        <field name="warranty_date" eval="(DateTime.today() + timedelta(days=370)).strftime('%Y-%m-%d')"/>
+        <field name="amc_vendor_id" ref="mms_demo_vendor_acme"/>
+        <field name="amc_reference">AMC/ACME/2026/014</field>
+        <field name="amc_start_date" eval="(DateTime.today() - timedelta(days=30)).strftime('%Y-%m-%d')"/>
+        <field name="amc_end_date" eval="(DateTime.today() + timedelta(days=335)).strftime('%Y-%m-%d')"/>
+        <field name="expected_mtbf">90</field>
+    </record>
+    <record id="mms_demo_machine_hp2" model="maintenance.equipment">
+        <field name="name">Hydraulic Press HP-200 #2</field>
+        <field name="is_mms_asset" eval="True"/>
+        <field name="category_id" ref="mms_demo_category_press"/>
+        <field name="mms_machine_type">production</field>
+        <field name="mms_criticality">critical</field>
+        <field name="mms_machine_group_id" ref="mms_demo_group_press"/>
+        <field name="mms_production_line">Press Line A</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_user_id" ref="mms_demo_user_technician"/>
+        <field name="partner_id" ref="mms_demo_vendor_acme"/>
+        <field name="mms_manufacturer">Acme Hydraulic Presses</field>
+        <field name="mms_model_number">HP-200</field>
+        <field name="serial_no">HP200-24-0092</field>
+        <field name="mms_po_number">ACME-PO-2025-119</field>
+        <field name="location_id" ref="mms_demo_location_press_shop"/>
+        <field name="cost">4850000</field>
+    </record>
+    <record id="mms_demo_machine_sp80" model="maintenance.equipment">
+        <field name="name">Servo Press SP-80</field>
+        <field name="is_mms_asset" eval="True"/>
+        <field name="category_id" ref="mms_demo_category_press"/>
+        <field name="mms_machine_type">production</field>
+        <field name="mms_criticality">high</field>
+        <field name="mms_machine_group_id" ref="mms_demo_group_press"/>
+        <field name="mms_production_line">Press Line A</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_user_id" ref="mms_demo_user_technician"/>
+        <field name="partner_id" ref="mms_demo_vendor_acme"/>
+        <field name="mms_manufacturer">Acme Hydraulic Presses</field>
+        <field name="mms_model_number">SP-80</field>
+        <field name="serial_no">SP80-25-0007</field>
+        <field name="location_id" ref="mms_demo_location_press_shop"/>
+        <!-- Imported: priced in EUR, converted to INR at the PO date. -->
+        <field name="mms_po_number">ACME-PO-2026-031</field>
+        <field name="mms_po_date" eval="(DateTime.today() - timedelta(days=260)).strftime('%Y-%m-%d')"/>
+        <field name="mms_purchase_currency_id" ref="base.EUR"/>
+        <field name="mms_purchase_amount">31500</field>
+    </record>
+    <record id="mms_demo_machine_vmc" model="maintenance.equipment">
+        <field name="name">Vertical Machining Centre VMC-850</field>
+        <field name="is_mms_asset" eval="True"/>
+        <field name="category_id" ref="mms_demo_category_cnc"/>
+        <field name="mms_machine_type">production</field>
+        <field name="mms_criticality">critical</field>
+        <field name="mms_machine_group_id" ref="mms_demo_group_cnc"/>
+        <field name="mms_production_line">CNC Machining Cell</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_user_id" ref="mms_demo_user_technician"/>
+        <field name="partner_id" ref="mms_demo_vendor_precision"/>
+        <field name="mms_manufacturer">Precision CNC Works</field>
+        <field name="mms_model_number">VMC-850</field>
+        <field name="serial_no">VMC850-23-1180</field>
+        <field name="mms_po_number">PCW-PO-2025-207</field>
+        <field name="location_id" ref="mms_demo_location_machining"/>
+        <field name="expected_mtbf">60</field>
+    </record>
+    <record id="mms_demo_machine_lathe" model="maintenance.equipment">
+        <field name="name">CNC Turning Lathe TL-25</field>
+        <field name="is_mms_asset" eval="True"/>
+        <field name="category_id" ref="mms_demo_category_cnc"/>
+        <field name="mms_machine_type">production</field>
+        <field name="mms_criticality">high</field>
+        <field name="mms_machine_group_id" ref="mms_demo_group_cnc"/>
+        <field name="mms_production_line">CNC Machining Cell</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_user_id" ref="mms_demo_user_technician"/>
+        <field name="partner_id" ref="mms_demo_vendor_precision"/>
+        <field name="mms_manufacturer">Precision CNC Works</field>
+        <field name="mms_model_number">TL-25</field>
+        <field name="serial_no">TL25-19-0333</field>
+        <field name="mms_po_number">TRF-2026-004</field>
+        <field name="location_id" ref="mms_demo_location_machining"/>
+    </record>
+    <record id="mms_demo_machine_case_packer" model="maintenance.equipment">
+        <field name="name">Case Packer CP-30</field>
+        <field name="is_mms_asset" eval="True"/>
+        <field name="category_id" ref="mms_demo_category_packaging"/>
+        <field name="mms_machine_type">packaging</field>
+        <field name="mms_criticality">medium</field>
+        <field name="mms_machine_group_id" ref="mms_demo_group_packaging"/>
+        <field name="mms_production_line">Packaging Line 1</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_user_id" ref="mms_demo_user_technician"/>
+        <field name="partner_id" ref="mms_demo_vendor_packright"/>
+        <field name="mms_manufacturer">PackRight Systems</field>
+        <field name="mms_model_number">CP-30</field>
+        <field name="serial_no">CP30-26-0012</field>
+        <field name="mms_po_number">PR-PO-2026-052</field>
+        <field name="location_id" ref="mms_demo_location_packaging"/>
+    </record>
+    <!-- In Procurement and still missing its serial number: the form shows
+         the readiness warning for the Received stage. -->
+    <record id="mms_demo_machine_wrapper" model="maintenance.equipment">
+        <field name="name">Shrink Wrapper SW-12</field>
+        <field name="is_mms_asset" eval="True"/>
+        <field name="category_id" ref="mms_demo_category_packaging"/>
+        <field name="mms_machine_type">packaging</field>
+        <field name="mms_criticality">medium</field>
+        <field name="mms_machine_group_id" ref="mms_demo_group_packaging"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="partner_id" ref="mms_demo_vendor_packright"/>
+        <field name="mms_manufacturer">PackRight Systems</field>
+        <field name="mms_model_number">SW-12</field>
+    </record>
+    <!-- Just registered: needs a vendor before procurement can start. -->
+    <record id="mms_demo_machine_labeler" model="maintenance.equipment">
+        <field name="name">Labeling Machine LM-5</field>
+        <field name="is_mms_asset" eval="True"/>
+        <field name="category_id" ref="mms_demo_category_packaging"/>
+        <field name="mms_machine_type">packaging</field>
+        <field name="mms_criticality">low</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+    </record>
+    <record id="mms_demo_machine_compressor" model="maintenance.equipment">
+        <field name="name">Screw Air Compressor AC-75</field>
+        <field name="is_mms_asset" eval="True"/>
+        <field name="category_id" ref="mms_demo_category_utility"/>
+        <field name="mms_machine_type">utility</field>
+        <field name="mms_criticality">high</field>
+        <field name="mms_machine_group_id" ref="mms_demo_group_utility"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_electrical"/>
+        <field name="technician_user_id" ref="mms_demo_user_electrician"/>
+        <field name="partner_id" ref="mms_demo_vendor_flowair"/>
+        <field name="mms_manufacturer">FlowAir Compressors</field>
+        <field name="mms_model_number">AC-75</field>
+        <field name="serial_no">AC75-22-4410</field>
+        <field name="mms_po_number">FA-PO-2025-031</field>
+        <field name="location_id" ref="mms_demo_location_utility"/>
+    </record>
+    <record id="mms_demo_machine_pump" model="maintenance.equipment">
+        <field name="name">Cooling Tower Pump CTP-2 (Spare)</field>
+        <field name="is_mms_asset" eval="True"/>
+        <field name="category_id" ref="mms_demo_category_utility"/>
+        <field name="mms_machine_type">utility</field>
+        <field name="mms_criticality">medium</field>
+        <field name="mms_machine_group_id" ref="mms_demo_group_utility"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_electrical"/>
+        <field name="technician_user_id" ref="mms_demo_user_electrician"/>
+        <field name="partner_id" ref="mms_demo_vendor_flowair"/>
+        <field name="mms_manufacturer">FlowAir Compressors</field>
+        <field name="mms_model_number">CTP-2</field>
+        <field name="serial_no">CTP2-21-0058</field>
+        <field name="mms_po_number">FA-PO-2025-047</field>
+        <field name="location_id" ref="mms_demo_location_utility"/>
+    </record>
+    <record id="mms_demo_machine_conveyor" model="maintenance.equipment">
+        <field name="name">Belt Conveyor BC-01 (Old Line)</field>
+        <field name="is_mms_asset" eval="True"/>
+        <field name="category_id" ref="mms_demo_category_packaging"/>
+        <field name="mms_machine_type">material_handling</field>
+        <field name="mms_criticality">low</field>
+        <field name="mms_machine_group_id" ref="mms_demo_group_packaging"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="partner_id" ref="mms_demo_vendor_packright"/>
+        <field name="mms_manufacturer">PackRight Systems</field>
+        <field name="mms_model_number">BC-01</field>
+        <field name="serial_no">BC01-14-0002</field>
+        <field name="mms_po_number">OLD-PO-2016-011</field>
+        <field name="location_id" ref="mms_demo_location_packaging"/>
+        <field name="mms_disposal_method">scrapped</field>
+    </record>
+
+    <!-- ===== Preventive plans (must exist before critical/high machines
+         can be released to production) ================================== -->
+    <record id="mms_demo_plan_press_weekly" model="it.maintenance.plan">
+        <field name="name">Press Line A - Weekly Lubrication &amp; Safety Check</field>
+        <field name="target_type">group</field>
+        <field name="machine_group_id" ref="mms_demo_group_press"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_id" ref="mms_demo_user_technician"/>
+        <field name="frequency_unit">week</field>
+        <field name="frequency_interval">1</field>
+        <field name="lead_days">2</field>
+        <field name="duration_hours">1.5</field>
+        <field name="priority">2</field>
+        <field name="next_maintenance_date" eval="(DateTime.today() - timedelta(days=3)).strftime('%Y-%m-%d')"/>
+        <field name="instructions" type="html"><ol>
+            <li>Lock out / tag out the press and verify zero energy.</li>
+            <li>Lubricate slide gibs and connection points (ISO VG 68).</li>
+            <li>Check hydraulic oil level and hose condition.</li>
+            <li>Test light curtains, two-hand control and emergency stops.</li>
+        </ol></field>
+    </record>
+    <record id="mms_demo_plan_hp1_oil" model="it.maintenance.plan">
+        <field name="name">HP-200 #1 - Quarterly Hydraulic Oil &amp; Filter Change</field>
+        <field name="equipment_id" ref="mms_demo_machine_hp1"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_id" ref="mms_demo_user_technician"/>
+        <field name="frequency_unit">quarter</field>
+        <field name="frequency_interval">1</field>
+        <field name="duration_hours">4</field>
+        <field name="priority">2</field>
+        <field name="next_maintenance_date" eval="(DateTime.today() + timedelta(days=20)).strftime('%Y-%m-%d')"/>
+        <field name="instructions" type="html"><p>Drain and replace hydraulic oil, replace return-line and pressure filters, take an oil sample for analysis.</p></field>
+    </record>
+    <record id="mms_demo_plan_vmc_spindle" model="it.maintenance.plan">
+        <field name="name">VMC-850 - Spindle &amp; Way-Lube Service (after completion)</field>
+        <field name="equipment_id" ref="mms_demo_machine_vmc"/>
+        <field name="schedule_basis">completion</field>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="technician_id" ref="mms_demo_user_technician"/>
+        <field name="frequency_unit">month</field>
+        <field name="frequency_interval">1</field>
+        <field name="lead_days">1</field>
+        <field name="duration_hours">3</field>
+        <field name="priority">3</field>
+        <field name="next_maintenance_date" eval="(DateTime.today() + timedelta(days=1)).strftime('%Y-%m-%d')"/>
+        <field name="instructions" type="html"><p>Check spindle run-out, clean way covers, refill way-lube, check coolant concentration.</p></field>
+    </record>
+    <record id="mms_demo_plan_cnc_monthly" model="it.maintenance.plan">
+        <field name="name">CNC Cell - Monthly Coolant &amp; Chip Conveyor Service</field>
+        <field name="target_type">group</field>
+        <field name="machine_group_id" ref="mms_demo_group_cnc"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="frequency_unit">month</field>
+        <field name="frequency_interval">1</field>
+        <field name="lead_days">3</field>
+        <field name="duration_hours">2</field>
+        <field name="next_maintenance_date" eval="(DateTime.today() + timedelta(days=2)).strftime('%Y-%m-%d')"/>
+    </record>
+    <record id="mms_demo_plan_utility_monthly" model="it.maintenance.plan">
+        <field name="name">Plant Utilities - Monthly Inspection</field>
+        <field name="target_type">group</field>
+        <field name="machine_group_id" ref="mms_demo_group_utility"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_electrical"/>
+        <field name="technician_id" ref="mms_demo_user_electrician"/>
+        <field name="frequency_unit">month</field>
+        <field name="frequency_interval">1</field>
+        <field name="lead_days">5</field>
+        <field name="duration_hours">1</field>
+        <field name="next_maintenance_date" eval="(DateTime.today() + timedelta(days=5)).strftime('%Y-%m-%d')"/>
+        <field name="instructions" type="html"><p>Check belts, drain condensate, record discharge pressure and motor current, inspect starters.</p></field>
+    </record>
+    <record id="mms_demo_plan_sp80_cert" model="it.maintenance.plan">
+        <field name="name">SP-80 - Annual Safety Certification</field>
+        <field name="equipment_id" ref="mms_demo_machine_sp80"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="frequency_unit">year</field>
+        <field name="frequency_interval">1</field>
+        <field name="duration_hours">6</field>
+        <field name="next_maintenance_date" eval="(DateTime.today() + timedelta(days=60)).strftime('%Y-%m-%d')"/>
+        <field name="end_date" eval="(DateTime.today() + timedelta(days=1500)).strftime('%Y-%m-%d')"/>
+    </record>
+
+    <!-- ===== Lifecycle history, produced by the lifecycle engine ========== -->
+    <!-- Each step is (stage, reason, days ago). -->
+    <function model="maintenance.equipment" name="_mms_apply_lifecycle_script">
+        <value eval="[ref('mms_demo_machine_hp1')]"/>
+        <value eval="[
+            ('procurement', 'Capex CX-2025-07 approved; PO ACME-PO-2025-118 raised.', 420),
+            ('received', 'Delivered on two trailers; GRN 4471, no transit damage.', 380),
+            ('installation', 'Foundation cured; vendor installation team on site.', 375),
+            ('commissioning', 'Installed and levelled; trial strokes and safety PLC tests started.', 368),
+            ('operational', 'Acceptance protocol signed by production and safety.', 360),
+        ]"/>
+    </function>
+    <function model="maintenance.equipment" name="_mms_apply_lifecycle_script">
+        <value eval="[ref('mms_demo_machine_hp2')]"/>
+        <value eval="[
+            ('procurement', 'Second press approved with HP-200 #1.', 420),
+            ('received', 'Delivered with HP-200 #1; GRN 4472.', 380),
+            ('installation', 'Installed beside press #1.', 350),
+            ('commissioning', 'Trial run and die try-out.', 345),
+            ('operational', 'Released after die try-out passed.', 340),
+        ]"/>
+    </function>
+    <function model="maintenance.equipment" name="_mms_apply_lifecycle_script">
+        <value eval="[ref('mms_demo_machine_sp80')]"/>
+        <value eval="[
+            ('procurement', 'Servo press ordered for the new bracket family.', 260),
+            ('received', 'Received at stores.', 220),
+            ('installation', 'Moved to Press Line A.', 215),
+            ('commissioning', 'Servo tuning and safety validation.', 210),
+            ('operational', 'Released for series production.', 200),
+        ]"/>
+    </function>
+    <function model="maintenance.equipment" name="_mms_apply_lifecycle_script">
+        <value eval="[ref('mms_demo_machine_vmc')]"/>
+        <value eval="[
+            ('procurement', 'Machining capacity expansion approved.', 330),
+            ('received', 'Delivered by Precision CNC Works.', 315),
+            ('installation', 'Placed in the machining bay; power and air connected.', 312),
+            ('commissioning', 'Geometry test and first-article inspection.', 305),
+            ('operational', 'First article approved by quality.', 300),
+        ]"/>
+    </function>
+    <function model="maintenance.equipment" name="_mms_apply_lifecycle_script">
+        <value eval="[ref('mms_demo_machine_lathe')]"/>
+        <value eval="[
+            ('procurement', 'Pre-owned lathe bought from sister plant.', 280),
+            ('received', 'Transferred in from the sister plant.', 270),
+            ('installation', 'Installed in the CNC cell.', 265),
+            ('commissioning', 'Re-commissioned after transport.', 260),
+            ('operational', 'Released to production.', 250),
+        ]"/>
+    </function>
+    <function model="maintenance.equipment" name="_mms_apply_lifecycle_script">
+        <value eval="[ref('mms_demo_machine_case_packer')]"/>
+        <value eval="[
+            ('procurement', 'PO raised to PackRight for Packaging Line 1.', 90),
+            ('received', 'Received; crates opened and parts checked.', 40),
+            ('installation', 'Mechanical installation on Packaging Line 1.', 30),
+            ('commissioning', 'Format change-over trials in progress.', 5),
+        ]"/>
+    </function>
+    <function model="maintenance.equipment" name="_mms_apply_lifecycle_script">
+        <value eval="[ref('mms_demo_machine_wrapper')]"/>
+        <value eval="[('procurement', 'Quotation accepted; awaiting delivery.', 20)]"/>
+    </function>
+    <function model="maintenance.equipment" name="_mms_apply_lifecycle_script">
+        <value eval="[ref('mms_demo_machine_compressor')]"/>
+        <value eval="[
+            ('procurement', 'Replacement compressor ordered.', 540),
+            ('received', 'Delivered.', 520),
+            ('installation', 'Installed in the utility room.', 515),
+            ('commissioning', 'Leak test and pressure set-point tuning.', 510),
+            ('operational', 'Plant air switched over to AC-75.', 500),
+        ]"/>
+    </function>
+    <function model="maintenance.equipment" name="_mms_apply_lifecycle_script">
+        <value eval="[ref('mms_demo_machine_pump')]"/>
+        <value eval="[
+            ('procurement', 'Duty pump ordered.', 480),
+            ('received', 'Delivered.', 470),
+            ('installation', 'Installed on the cooling tower skid.', 465),
+            ('commissioning', 'Flow and vibration check.', 460),
+            ('operational', 'Running as duty pump.', 450),
+            ('standby', 'New duty pump installed; CTP-2 kept as hot standby.', 60),
+        ]"/>
+    </function>
+    <function model="maintenance.equipment" name="_mms_apply_lifecycle_script">
+        <value eval="[ref('mms_demo_machine_conveyor')]"/>
+        <value eval="[
+            ('procurement', 'Original packaging line project.', 3650),
+            ('received', 'Delivered.', 3640),
+            ('installation', 'Installed on the old packaging line.', 3635),
+            ('commissioning', 'Belt tracking and speed tests.', 3630),
+            ('operational', 'Line started.', 3625),
+            ('decommissioned', 'Old packaging line closed; replaced by Packaging Line 1.', 90),
+            ('disposed', 'Scrapped through approved scrap dealer; certificate SC-2026-033.', 30),
+        ]"/>
+    </function>
+
+    <!-- ===== Work orders ================================================== -->
+    <!-- Completed breakdown on VMC-850 (20 days ago). Creating it with
+         "Machine Stopped" moves the VMC to Under Maintenance; completing it
+         returns the VMC to Operational. Both moves are automatic. -->
+    <record id="mms_demo_request_vmc_breakdown" model="maintenance.request">
+        <field name="name">VMC-850 spindle overheating alarm</field>
+        <field name="equipment_id" ref="mms_demo_machine_vmc"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="user_id" ref="mms_demo_user_technician"/>
+        <field name="maintenance_type">corrective</field>
+        <field name="priority">3</field>
+        <field name="mms_machine_stopped" eval="True"/>
+        <field name="failure_severity">high</field>
+        <field name="failure_datetime" eval="(DateTime.now() - timedelta(days=20, hours=2)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="request_date" eval="(DateTime.today() - timedelta(days=20)).strftime('%Y-%m-%d')"/>
+        <field name="schedule_date" eval="(DateTime.now() - timedelta(days=20, hours=1)).strftime('%Y-%m-%d %H:%M:%S')"/>
+    </record>
+    <record id="mms_demo_request_vmc_breakdown" model="maintenance.request">
+        <field name="actual_start" eval="(DateTime.now() - timedelta(days=20, hours=1)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="actual_end" eval="(DateTime.now() - timedelta(days=19, hours=19)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="mms_technician_count">2</field>
+        <field name="root_cause">Spindle chiller low on coolant due to a cracked return hose; chiller tripped and the spindle overheated.</field>
+        <field name="resolution_notes" type="html"><p>Replaced chiller return hose, topped up coolant, ran spindle warm-up cycle and verified temperature stays below 32°C.</p></field>
+        <field name="maintenance_cost">18500</field>
+        <field name="mms_acknowledged_at" eval="(DateTime.now() - timedelta(days=20, hours=1, minutes=40)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="mms_acknowledged_by_id" ref="mms_demo_user_technician"/>
+        <field name="mms_handback_by_id" ref="mms_demo_user_supervisor"/>
+        <field name="mms_handback_at" eval="(DateTime.now() - timedelta(days=19, hours=18)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="mms_handback_note">Spindle warm-up and first part in tolerance.</field>
+        <field name="stage_id" ref="maintenance.stage_3"/>
+    </record>
+
+    <!-- Completed (not stopping) corrective work on HP-200 #1 for cost analysis -->
+    <record id="mms_demo_request_hp1_hose" model="maintenance.request">
+        <field name="name">HP-200 #1 hydraulic hose weeping</field>
+        <field name="equipment_id" ref="mms_demo_machine_hp1"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="user_id" ref="mms_demo_user_technician"/>
+        <field name="maintenance_type">corrective</field>
+        <field name="failure_severity">low</field>
+        <field name="request_date" eval="(DateTime.today() - timedelta(days=45)).strftime('%Y-%m-%d')"/>
+        <field name="schedule_date" eval="(DateTime.now() - timedelta(days=45)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="actual_start" eval="(DateTime.now() - timedelta(days=45)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="actual_end" eval="(DateTime.now() - timedelta(days=45) + timedelta(hours=1, minutes=30)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="root_cause">Hose fitting loosened by vibration.</field>
+        <field name="maintenance_cost">3200</field>
+        <field name="stage_id" ref="maintenance.stage_3"/>
+    </record>
+
+    <!-- Open breakdown on HP-200 #2 right now: the press is moved to
+         Under Maintenance automatically. -->
+    <record id="mms_demo_request_hp2_breakdown" model="maintenance.request">
+        <field name="name">HP-200 #2 main cylinder pressure drop</field>
+        <field name="equipment_id" ref="mms_demo_machine_hp2"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="user_id" ref="mms_demo_user_technician"/>
+        <field name="maintenance_type">corrective</field>
+        <field name="priority">3</field>
+        <field name="mms_machine_stopped" eval="True"/>
+        <field name="failure_severity">critical</field>
+        <field name="failure_datetime" eval="(DateTime.now() - timedelta(hours=4)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="schedule_date" eval="(DateTime.now() - timedelta(hours=3)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="actual_start" eval="(DateTime.now() - timedelta(hours=3)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="stage_id" ref="maintenance.stage_1"/>
+        <field name="description" type="html"><p>Operator reports the press cannot reach tonnage; pressure gauge drops from 210 to 150 bar under load.</p></field>
+    </record>
+
+    <!-- Overhaul on the lathe: the open request satisfies the Overhaul gate,
+         then the manager moves the machine into Overhaul. -->
+    <record id="mms_demo_request_lathe_overhaul" model="maintenance.request">
+        <field name="name">TL-25 spindle bearing and ball-screw rebuild</field>
+        <field name="equipment_id" ref="mms_demo_machine_lathe"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_mechanical"/>
+        <field name="user_id" ref="mms_demo_user_technician"/>
+        <field name="maintenance_type">corrective</field>
+        <field name="priority">2</field>
+        <field name="schedule_date" eval="(DateTime.now() - timedelta(days=3)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="schedule_end" eval="(DateTime.now() + timedelta(days=4)).strftime('%Y-%m-%d %H:%M:%S')"/>
+        <field name="stage_id" ref="maintenance.stage_1"/>
+        <field name="maintenance_cost">265000</field>
+    </record>
+    <function model="maintenance.equipment" name="_mms_apply_lifecycle_script">
+        <value eval="[ref('mms_demo_machine_lathe')]"/>
+        <value eval="[('overhaul', 'Accuracy out of tolerance; planned rebuild by vendor.', 3)]"/>
+    </function>
+
+    <!-- A corrective job that will be rescheduled with a reason -->
+    <record id="mms_demo_request_compressor_dryer" model="maintenance.request">
+        <field name="name">AC-75 air dryer dew-point high</field>
+        <field name="equipment_id" ref="mms_demo_machine_compressor"/>
+        <field name="maintenance_team_id" ref="mms_demo_team_electrical"/>
+        <field name="user_id" ref="mms_demo_user_electrician"/>
+        <field name="maintenance_type">corrective</field>
+        <field name="failure_severity">medium</field>
+        <field name="schedule_date" eval="(DateTime.now() + timedelta(days=1)).strftime('%Y-%m-%d 04:30:00')"/>
+    </record>
+    <record id="mms_demo_reschedule_compressor" model="mms.request.reschedule.wizard">
+        <field name="request_id" ref="mms_demo_request_compressor_dryer"/>
+        <field name="new_schedule_date" eval="(DateTime.now() + timedelta(days=4)).strftime('%Y-%m-%d 04:30:00')"/>
+        <field name="reason">Desiccant cartridge on order; supplier delivery confirmed for Friday.</field>
+    </record>
+    <function model="mms.request.reschedule.wizard" name="action_confirm"
+              eval="[[ref('mms_demo_reschedule_compressor')]]"/>
+
+    <!-- ===== Request-to-breakdown story, done by the plant roles ========= -->
+    <!-- Robotic Welding Cell RW-40: request, approvals, procurement in EUR
+         with a budget variance, a rejected and an accepted delivery,
+         installation and commissioning checklists, release, a shift check,
+         a breakdown with spares and production's restart confirmation.
+         Also leaves a request waiting for the Plant Head, a delivery waiting
+         for Quality and a decommission request waiting for production. -->
+    <function model="mms.machinery.request" name="_mms_demo_story"/>
+
+    <!-- ===== Run the scheduled jobs once, exactly as the cron would ======= -->
+    <function model="it.maintenance.plan" name="_cron_generate_due_requests"/>
+    <function model="maintenance.request" name="_cron_send_upcoming_reminders"/>
+    <function model="maintenance.request" name="_cron_notify_overdue_requests"/>
+    <function model="maintenance.request" name="_cron_mms_sla_escalation"/>
+    <function model="maintenance.equipment" name="_cron_mms_expiry_alerts"/>
+</odoo>

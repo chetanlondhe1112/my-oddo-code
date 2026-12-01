@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mms_approval_cycle_action" model="ir.actions.act_window">
+        <field name="name">Approval Cycle</field>
+        <field name="res_model">mms.machinery.request</field>
+        <field name="view_mode">pivot,list,form</field>
+    </record>
+
+    <menuitem id="menu_it_maintenance_root"
+              name="MMS"
+              sequence="60"
+              web_icon="it_maintenance,static/description/icon.png"
+              groups="group_mms_user"/>
+
+    <!-- ===== My Work: everything waiting for the person logged in ====== -->
+    <menuitem id="menu_mms_my_work" name="My Work"
+              parent="menu_it_maintenance_root" sequence="5"/>
+    <menuitem id="menu_mms_my_tasks" name="Machines Waiting for Me"
+              parent="menu_mms_my_work" action="mms_my_tasks_action" sequence="5"/>
+    <menuitem id="menu_mms_my_approvals" name="Approvals Waiting for Me"
+              parent="menu_mms_my_work" action="mms_machinery_request_to_approve_action" sequence="10"/>
+    <menuitem id="menu_mms_my_checklist" name="My Checklist Tasks"
+              parent="menu_mms_my_work" action="mms_checklist_line_my_action" sequence="15"/>
+    <menuitem id="menu_mms_spares_to_issue" name="Spares to Issue"
+              parent="menu_mms_my_work" action="mms_spare_request_line_action" sequence="20"
+              groups="group_mms_stores,group_it_maintenance_manager"/>
+
+    <!-- ===== Operations ================================================= -->
+    <menuitem id="menu_it_maintenance_operations" name="Operations"
+              parent="menu_it_maintenance_root" sequence="10"/>
+    <menuitem id="menu_mms_machinery_requests" name="Machinery Requests"
+              parent="menu_it_maintenance_operations" action="mms_machinery_request_action" sequence="3"/>
+    <menuitem id="menu_mms_machinery_assets" name="Machinery Assets"
+              parent="menu_it_maintenance_operations" action="mms_machinery_equipment_action" sequence="5"/>
+    <menuitem id="menu_mms_lifecycle_board" name="Lifecycle Board"
+              parent="menu_it_maintenance_operations" action="mms_machinery_lifecycle_board_action" sequence="7"/>
+    <menuitem id="menu_mms_receipt_inspections" name="Receipt Inspections"
+              parent="menu_it_maintenance_operations" action="mms_receipt_inspection_action" sequence="8"/>
+    <menuitem id="menu_it_maintenance_work" name="Maintenance Work"
+              parent="menu_it_maintenance_operations" action="maintenance_request_action_it_maintenance" sequence="10"/>
+    <menuitem id="menu_mms_shift_checks" name="Shift Checks"
+              parent="menu_it_maintenance_operations" action="mms_shift_check_action" sequence="12"/>
+    <menuitem id="menu_mms_schedule" name="Maintenance Schedule"
+              parent="menu_it_maintenance_operations" action="maintenance_request_action_mms_schedule" sequence="15"
+              groups="group_it_maintenance_technician"/>
+    <menuitem id="menu_it_maintenance_upcoming" name="Upcoming Plan Due Dates"
+              parent="menu_it_maintenance_operations" action="it_maintenance_plan_calendar_action" sequence="20"
+              groups="group_it_maintenance_technician"/>
+    <menuitem id="menu_it_maintenance_overdue" name="Overdue Maintenance"
+              parent="menu_it_maintenance_operations" action="maintenance_request_action_it_overdue" sequence="30"/>
+    <menuitem id="menu_mms_activity_timeline" name="Activity Timeline"
+              parent="menu_it_maintenance_operations" action="mms_lifecycle_event_action" sequence="40"/>
+
+    <!-- ===== Reporting ================================================== -->
+    <menuitem id="menu_it_maintenance_reporting" name="Reporting"
+              parent="menu_it_maintenance_root" sequence="80"
+              groups="group_it_maintenance_manager,group_mms_plant_head,group_mms_finance,group_mms_director,group_mms_prod_head"/>
+    <menuitem id="menu_mms_kpi_dashboard" name="KPI Dashboard"
+              parent="menu_it_maintenance_reporting" action="mms_machine_kpi_action" sequence="5"/>
+    <menuitem id="menu_mms_reporting_analysis" name="Maintenance Analysis"
+              parent="menu_it_maintenance_reporting" action="maintenance_request_action_it_maintenance_analysis" sequence="10"/>
+    <menuitem id="menu_mms_approval_cycle" name="Approval Cycle"
+              parent="menu_it_maintenance_reporting" action="mms_approval_cycle_action" sequence="15"/>
+    <menuitem id="menu_mms_reporting_lifecycle" name="Lifecycle History"
+              parent="menu_it_maintenance_reporting" action="mms_machinery_lifecycle_log_action" sequence="20"/>
+
+    <!-- ===== Configuration ============================================== -->
+    <menuitem id="menu_it_maintenance_configuration" name="Configuration"
+              parent="menu_it_maintenance_root" sequence="90"
+              groups="group_it_maintenance_manager"/>
+    <menuitem id="menu_mms_machine_groups" name="Machine Groups"
+              parent="menu_it_maintenance_configuration" action="mms_machine_group_action" sequence="5"/>
+    <menuitem id="menu_it_maintenance_plans" name="Preventive Maintenance Plans"
+              parent="menu_it_maintenance_configuration" action="it_maintenance_plan_action" sequence="10"/>
+    <menuitem id="menu_mms_teams" name="Maintenance Teams"
+              parent="menu_it_maintenance_configuration" action="maintenance.maintenance_team_action_settings" sequence="20"/>
+    <menuitem id="menu_mms_approval_rules" name="Approval Levels"
+              parent="menu_it_maintenance_configuration" action="mms_approval_rule_action" sequence="30"/>
+    <menuitem id="menu_mms_checklist_templates" name="Stage Checklists"
+              parent="menu_it_maintenance_configuration" action="mms_checklist_template_action" sequence="40"/>
+    <menuitem id="menu_mms_process_settings" name="Process Settings"
+              parent="menu_it_maintenance_configuration" action="mms_process_settings_action" sequence="50"/>
+</odoo>

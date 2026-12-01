@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_it_service_user,it.service.user,model_it_service,group_it_user,1,0,0,0
+access_it_service_manager,it.service.manager,model_it_service,group_it_manager,1,1,1,1
+access_it_category_user,it.category.user,model_it_category,group_it_user,1,0,0,0
+access_it_category_manager,it.category.manager,model_it_category,group_it_manager,1,1,1,1
+access_it_priority_matrix_user,it.priority.matrix.user,model_it_priority_matrix,group_it_user,1,0,0,0
+access_it_priority_matrix_manager,it.priority.matrix.manager,model_it_priority_matrix,group_it_manager,1,1,1,1

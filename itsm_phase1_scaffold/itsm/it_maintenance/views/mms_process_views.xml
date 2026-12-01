@@ -1,0 +1,618 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- ================= Machinery requests and approvals ================= -->
+    <record id="mms_machinery_request_view_list" model="ir.ui.view">
+        <field name="name">mms.machinery.request.list</field>
+        <field name="model">mms.machinery.request</field>
+        <field name="arch" type="xml">
+            <list decoration-info="state == 'submitted'" decoration-success="state in ('approved', 'done')"
+                  decoration-danger="state == 'rejected'" decoration-muted="state == 'cancelled'">
+                <field name="name"/>
+                <field name="request_type"/>
+                <field name="machine_name" optional="show"/>
+                <field name="equipment_id" optional="show"/>
+                <field name="requested_by_id" widget="many2one_avatar_user"/>
+                <field name="request_date"/>
+                <field name="amount" sum="Total"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="pending_role" string="Waiting For"/>
+                <field name="approval_hours" optional="hide"/>
+                <field name="state" widget="badge"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="mms_machinery_request_view_form" model="ir.ui.view">
+        <field name="name">mms.machinery.request.form</field>
+        <field name="model">mms.machinery.request</field>
+        <field name="arch" type="xml">
+            <form string="Machinery Request">
+                <header>
+                    <button name="action_submit" type="object" string="Submit for Approval" class="btn-primary"
+                            invisible="state not in ('draft', 'rejected')"/>
+                    <button name="action_open_decision" type="object" string="Approve" class="btn-primary"
+                            context="{'mms_approve': True}" invisible="not can_decide"/>
+                    <button name="action_open_decision" type="object" string="Reject"
+                            context="{'mms_approve': False}" invisible="not can_decide"/>
+                    <button name="action_cancel" type="object" string="Cancel Request"
+                            invisible="state in ('done', 'cancelled', 'approved')"/>
+                    <field name="state" widget="statusbar" statusbar_visible="draft,submitted,approved,done"/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_machine" type="object" class="oe_stat_button" icon="fa-industry"
+                                invisible="not equipment_id">
+                            <div class="o_stat_info"><span class="o_stat_text">Machine</span></div>
+                        </button>
+                    </div>
+                    <div class="alert alert-info" role="status" invisible="state != 'submitted'">
+                        Waiting for <field name="pending_role" class="d-inline fw-bold"/>.
+                    </div>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="request_type" readonly="state not in ('draft', 'rejected')"/>
+                            <field name="requested_by_id" readonly="1"/>
+                            <field name="request_date"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="amount" string="Amount for Approval"/>
+                            <field name="currency_id" invisible="1"/>
+                            <field name="can_decide" invisible="1"/>
+                            <field name="submitted_at" invisible="not submitted_at"/>
+                            <field name="approved_at" invisible="not approved_at"/>
+                            <field name="approval_hours" invisible="not approved_at" widget="float_time"/>
+                        </group>
+                    </group>
+                    <group string="New Machine" invisible="request_type != 'new_machine'">
+                        <group>
+                            <field name="machine_name" required="request_type == 'new_machine'"
+                                   readonly="state not in ('draft', 'rejected')"/>
+                            <field name="machine_type" required="request_type == 'new_machine'"/>
+                            <field name="criticality" required="request_type == 'new_machine'"/>
+                            <field name="machine_group_id"/>
+                            <field name="production_line"/>
+                            <field name="maintenance_team_id"/>
+                        </group>
+                        <group>
+                            <field name="budget_amount" readonly="state not in ('draft', 'rejected')"/>
+                            <field name="capex_reference"/>
+                            <field name="capacity"/>
+                            <field name="required_by"/>
+                            <field name="equipment_id" readonly="1" invisible="not equipment_id"
+                                   string="Registered Machine"/>
+                        </group>
+                    </group>
+                    <group string="Machine" invisible="request_type == 'new_machine'">
+                        <group>
+                            <field name="equipment_id" required="request_type != 'new_machine'"
+                                   readonly="state not in ('draft', 'rejected')"/>
+                            <field name="machine_stage" widget="badge"/>
+                        </group>
+                        <group>
+                            <field name="estimated_cost" invisible="request_type != 'overhaul'"
+                                   readonly="state not in ('draft', 'rejected')"/>
+                            <field name="disposal_method" invisible="request_type != 'disposal'"
+                                   readonly="state not in ('draft', 'rejected')"/>
+                            <field name="disposal_value" invisible="request_type != 'disposal'"
+                                   readonly="state not in ('draft', 'rejected')"/>
+                        </group>
+                    </group>
+                    <separator string="Justification"/>
+                    <field name="justification" placeholder="Why is this needed? Production need, capacity, safety, cost."/>
+                    <notebook>
+                        <page string="Approvals" name="approvals">
+                            <field name="approval_line_ids" readonly="1">
+                                <list decoration-info="state == 'pending'" decoration-success="state == 'approved'"
+                                      decoration-danger="state == 'rejected'" decoration-muted="state == 'waiting'">
+                                    <field name="name"/>
+                                    <field name="group_id"/>
+                                    <field name="state" widget="badge"/>
+                                    <field name="approver_id" widget="many2one_avatar_user"/>
+                                    <field name="decided_at"/>
+                                    <field name="comment"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Timeline" name="timeline">
+                            <field name="event_ids" readonly="1">
+                                <list>
+                                    <field name="event_at"/>
+                                    <field name="summary"/>
+                                    <field name="user_id" widget="many2one_avatar_user"/>
+                                    <field name="role"/>
+                                    <field name="details"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="mms_machinery_request_view_search" model="ir.ui.view">
+        <field name="name">mms.machinery.request.search</field>
+        <field name="model">mms.machinery.request</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="machine_name"/>
+                <field name="equipment_id"/>
+                <field name="requested_by_id"/>
+                <filter name="to_decide" string="Waiting for Me" domain="[('can_decide', '=', True)]"/>
+                <filter name="my_requests" string="My Requests" domain="[('requested_by_id', '=', uid)]"/>
+                <filter name="open" string="In Approval" domain="[('state', '=', 'submitted')]"/>
+                <separator/>
+                <filter name="new_machine" string="New Machines" domain="[('request_type', '=', 'new_machine')]"/>
+                <group>
+                    <filter name="group_type" string="Type" context="{'group_by': 'request_type'}"/>
+                    <filter name="group_state" string="Status" context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="mms_machinery_request_view_pivot" model="ir.ui.view">
+        <field name="name">mms.machinery.request.pivot</field>
+        <field name="model">mms.machinery.request</field>
+        <field name="arch" type="xml">
+            <pivot string="Approval Cycle">
+                <field name="request_type" type="row"/>
+                <field name="state" type="col"/>
+                <field name="amount" type="measure"/>
+                <field name="approval_hours" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="mms_machinery_request_action" model="ir.actions.act_window">
+        <field name="name">Machinery Requests</field>
+        <field name="res_model">mms.machinery.request</field>
+        <field name="view_mode">list,form,pivot</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Raise the first machinery request</p>
+            <p>A new machine, an overhaul, a decommission or a disposal starts
+               here and goes through its approval levels before anything moves.</p>
+        </field>
+    </record>
+    <record id="mms_machinery_request_to_approve_action" model="ir.actions.act_window">
+        <field name="name">To Approve</field>
+        <field name="res_model">mms.machinery.request</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_to_decide': 1}</field>
+    </record>
+
+    <record id="mms_approval_decision_wizard_view_form" model="ir.ui.view">
+        <field name="name">mms.approval.decision.wizard.form</field>
+        <field name="model">mms.approval.decision.wizard</field>
+        <field name="arch" type="xml">
+            <form>
+                <group>
+                    <field name="request_id"/>
+                    <field name="level"/>
+                    <field name="approve" widget="boolean_toggle" string="Approve"/>
+                </group>
+                <field name="comment" placeholder="Comment (required when rejecting)"/>
+                <footer>
+                    <button name="action_confirm" type="object" string="Confirm" class="btn-primary"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="mms_approval_rule_view_list" model="ir.ui.view">
+        <field name="name">mms.approval.rule.list</field>
+        <field name="model">mms.approval.rule</field>
+        <field name="arch" type="xml">
+            <list editable="bottom">
+                <field name="sequence" widget="handle"/>
+                <field name="request_type"/>
+                <field name="name"/>
+                <field name="group_id"/>
+                <field name="min_amount"/>
+                <field name="currency_id" column_invisible="1"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="active" widget="boolean_toggle"/>
+            </list>
+        </field>
+    </record>
+    <record id="mms_approval_rule_action" model="ir.actions.act_window">
+        <field name="name">Approval Levels</field>
+        <field name="res_model">mms.approval.rule</field>
+        <field name="view_mode">list</field>
+        <field name="context">{'active_test': False}</field>
+    </record>
+
+    <!-- ================= Receipt inspection ============================== -->
+    <record id="mms_receipt_inspection_view_list" model="ir.ui.view">
+        <field name="name">mms.receipt.inspection.list</field>
+        <field name="model">mms.receipt.inspection</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="decision == 'rejected'" decoration-success="decision == 'accepted'"
+                  decoration-warning="decision == 'accepted_remarks'" decoration-info="state == 'inspection'">
+                <field name="name"/>
+                <field name="equipment_id"/>
+                <field name="grn_number"/>
+                <field name="delivery_date"/>
+                <field name="received_by_id" widget="many2one_avatar_user"/>
+                <field name="inspector_id" widget="many2one_avatar_user"/>
+                <field name="state" widget="badge"/>
+                <field name="decision" widget="badge"/>
+                <field name="remarks" optional="show"/>
+            </list>
+        </field>
+    </record>
+    <record id="mms_receipt_inspection_view_form" model="ir.ui.view">
+        <field name="name">mms.receipt.inspection.form</field>
+        <field name="model">mms.receipt.inspection</field>
+        <field name="arch" type="xml">
+            <form string="Receipt Inspection">
+                <header>
+                    <button name="action_send_to_quality" type="object" string="Send to Quality" class="btn-primary"
+                            invisible="state != 'draft' or not id"/>
+                    <button name="action_record_decision" type="object" string="Record Decision" class="btn-primary"
+                            invisible="state != 'inspection'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+                    <group>
+                        <group string="Delivery (Stores)">
+                            <field name="equipment_id" readonly="id"/>
+                            <field name="grn_number" readonly="state != 'draft'"/>
+                            <field name="delivery_date" readonly="state != 'draft'"/>
+                            <field name="vehicle_number" readonly="state != 'draft'"/>
+                            <field name="delivery_note" readonly="state != 'draft'"/>
+                            <field name="received_by_id"/>
+                        </group>
+                        <group string="Inspection (Quality)" invisible="state == 'draft'">
+                            <field name="check_packaging" readonly="state != 'inspection'"/>
+                            <field name="check_nameplate" readonly="state != 'inspection'"/>
+                            <field name="check_accessories" readonly="state != 'inspection'"/>
+                            <field name="check_documents" readonly="state != 'inspection'"/>
+                            <field name="check_visual" readonly="state != 'inspection'"/>
+                            <field name="serial_expected"/>
+                            <field name="serial_observed" readonly="state != 'inspection'"/>
+                            <field name="serial_mismatch" invisible="1"/>
+                            <field name="all_checks_passed" invisible="1"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-warning" role="alert" invisible="not serial_mismatch">
+                        The serial on the nameplate does not match the serial in MMS.
+                    </div>
+                    <group invisible="state == 'draft'">
+                        <field name="decision" readonly="state != 'inspection'" widget="radio" options="{'horizontal': true}"/>
+                        <field name="remarks" readonly="state != 'inspection'"
+                               required="decision in ('accepted_remarks', 'rejected')"
+                               placeholder="What is wrong or still open? Required unless accepted clean."/>
+                        <field name="inspector_id" invisible="not inspector_id"/>
+                        <field name="inspected_at" invisible="not inspected_at"/>
+                    </group>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="mms_receipt_inspection_view_search" model="ir.ui.view">
+        <field name="name">mms.receipt.inspection.search</field>
+        <field name="model">mms.receipt.inspection</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="equipment_id"/>
+                <field name="grn_number"/>
+                <filter name="waiting_quality" string="Waiting for Quality" domain="[('state', '=', 'inspection')]"/>
+                <filter name="rejected" string="Rejected" domain="[('decision', '=', 'rejected')]"/>
+            </search>
+        </field>
+    </record>
+    <record id="mms_receipt_inspection_action" model="ir.actions.act_window">
+        <field name="name">Receipt Inspections</field>
+        <field name="res_model">mms.receipt.inspection</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">No delivery recorded yet</p>
+            <p>Stores records a delivery from the machine in Procurement; Quality
+               inspects it and accepts or rejects it with remarks.</p>
+        </field>
+    </record>
+
+    <!-- ================= Checklists ====================================== -->
+    <record id="mms_checklist_template_view_list" model="ir.ui.view">
+        <field name="name">mms.checklist.template.list</field>
+        <field name="model">mms.checklist.template</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="stage"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="mms_checklist_template_view_form" model="ir.ui.view">
+        <field name="name">mms.checklist.template.form</field>
+        <field name="model">mms.checklist.template</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="stage"/>
+                        <field name="active"/>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                    </group>
+                    <field name="line_ids">
+                        <list editable="bottom">
+                            <field name="sequence" widget="handle"/>
+                            <field name="name"/>
+                            <field name="group_id"/>
+                            <field name="mandatory"/>
+                            <field name="requires_attachment"/>
+                            <field name="instructions" optional="hide"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="mms_checklist_template_action" model="ir.actions.act_window">
+        <field name="name">Stage Checklists</field>
+        <field name="res_model">mms.checklist.template</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <record id="mms_checklist_line_view_form" model="ir.ui.view">
+        <field name="name">mms.checklist.line.form</field>
+        <field name="model">mms.checklist.line</field>
+        <field name="arch" type="xml">
+            <form string="Checklist Task">
+                <header>
+                    <button name="action_done" type="object" string="Mark Done" class="btn-primary"
+                            invisible="not can_complete"/>
+                    <button name="action_not_applicable" type="object" string="Not Applicable"
+                            invisible="state != 'todo'" groups="it_maintenance.group_it_maintenance_manager"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title"><h2><field name="name"/></h2></div>
+                    <group>
+                        <group>
+                            <field name="equipment_id"/>
+                            <field name="stage"/>
+                            <field name="group_id"/>
+                            <field name="mandatory"/>
+                            <field name="requires_attachment"/>
+                            <field name="can_complete" invisible="1"/>
+                        </group>
+                        <group>
+                            <field name="done_by_id" invisible="not done_by_id"/>
+                            <field name="done_role" invisible="not done_role"/>
+                            <field name="done_at" invisible="not done_at"/>
+                        </group>
+                    </group>
+                    <field name="instructions" invisible="not instructions"/>
+                    <field name="note" placeholder="What was done: readings, references, observations." readonly="not can_complete"/>
+                    <field name="attachment_ids" widget="many2many_binary" readonly="not can_complete"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="mms_checklist_line_view_list" model="ir.ui.view">
+        <field name="name">mms.checklist.line.list</field>
+        <field name="model">mms.checklist.line</field>
+        <field name="arch" type="xml">
+            <list create="0" delete="0" decoration-success="state == 'done'" decoration-muted="state == 'na' or not is_current">
+                <field name="equipment_id"/>
+                <field name="stage"/>
+                <field name="round" optional="hide"/>
+                <field name="name"/>
+                <field name="group_id"/>
+                <field name="mandatory"/>
+                <field name="state" widget="badge"/>
+                <field name="done_by_id" widget="many2one_avatar_user"/>
+                <field name="done_at" optional="show"/>
+                <field name="is_current" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+    <record id="mms_checklist_line_my_action" model="ir.actions.act_window">
+        <field name="name">My Checklist Tasks</field>
+        <field name="res_model">mms.checklist.line</field>
+        <field name="view_mode">list,form</field>
+        <field name="domain">[('is_mine', '=', True)]</field>
+        <field name="context">{'create': False}</field>
+    </record>
+
+    <!-- ================= Shift checks ==================================== -->
+    <record id="mms_shift_check_view_form" model="ir.ui.view">
+        <field name="name">mms.shift.check.form</field>
+        <field name="model">mms.shift.check</field>
+        <field name="arch" type="xml">
+            <form string="Shift Check">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="equipment_id" readonly="id"/>
+                            <field name="shift"/>
+                            <field name="operator_id"/>
+                            <field name="check_at"/>
+                        </group>
+                        <group string="Untick anything that is not OK">
+                            <field name="item_cleaning"/>
+                            <field name="item_lubrication"/>
+                            <field name="item_noise"/>
+                            <field name="item_guards"/>
+                            <field name="item_leaks"/>
+                        </group>
+                    </group>
+                    <field name="remarks" placeholder="Describe anything not OK; a work order is raised for it."/>
+                    <group invisible="not id">
+                        <field name="result" widget="badge" decoration-danger="result == 'issue'" decoration-success="result == 'ok'"/>
+                        <field name="request_id" invisible="not request_id"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="mms_shift_check_view_list" model="ir.ui.view">
+        <field name="name">mms.shift.check.list</field>
+        <field name="model">mms.shift.check</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="result == 'issue'">
+                <field name="check_at"/>
+                <field name="equipment_id"/>
+                <field name="machine_group_id" optional="show"/>
+                <field name="shift"/>
+                <field name="operator_id" widget="many2one_avatar_user"/>
+                <field name="result" widget="badge"/>
+                <field name="remarks" optional="show"/>
+                <field name="request_id" optional="show"/>
+            </list>
+        </field>
+    </record>
+    <record id="mms_shift_check_action" model="ir.actions.act_window">
+        <field name="name">Shift Checks</field>
+        <field name="res_model">mms.shift.check</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- ================= Spares ========================================== -->
+    <record id="mms_spare_request_line_view_list" model="ir.ui.view">
+        <field name="name">mms.spare.request.line.list</field>
+        <field name="model">mms.spare.request.line</field>
+        <field name="arch" type="xml">
+            <list create="0" decoration-info="state == 'requested'" decoration-danger="state == 'unavailable'">
+                <field name="request_id"/>
+                <field name="equipment_id"/>
+                <field name="product_id"/>
+                <field name="description"/>
+                <field name="quantity"/>
+                <field name="requested_by_id" widget="many2one_avatar_user"/>
+                <field name="state" widget="badge"/>
+                <field name="stores_note" optional="show"/>
+                <button name="action_issue" type="object" string="Issue" icon="fa-check"
+                        invisible="state != 'requested'"/>
+                <button name="action_unavailable" type="object" string="Not Available" icon="fa-times"
+                        invisible="state != 'requested'"/>
+            </list>
+        </field>
+    </record>
+    <record id="mms_spare_request_line_action" model="ir.actions.act_window">
+        <field name="name">Spares to Issue</field>
+        <field name="res_model">mms.spare.request.line</field>
+        <field name="view_mode">list</field>
+        <field name="domain">[('state', '=', 'requested')]</field>
+    </record>
+
+    <!-- ================= KPI dashboard =================================== -->
+    <record id="mms_machine_kpi_view_list" model="ir.ui.view">
+        <field name="name">mms.machine.kpi.list</field>
+        <field name="model">mms.machine.kpi</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="equipment_id"/>
+                <field name="machine_group_id" optional="show"/>
+                <field name="criticality" optional="show"/>
+                <field name="stage" widget="badge"/>
+                <field name="breakdown_count" sum="Total"/>
+                <field name="downtime_hours" widget="float_time" sum="Total"/>
+                <field name="mttr_hours" widget="float_time" avg="Average"/>
+                <field name="pm_due_count" sum="Total"/>
+                <field name="pm_on_time_count" sum="Total"/>
+                <field name="pm_compliance" avg="Average"/>
+                <field name="avg_ack_hours" widget="float_time" optional="show"/>
+                <field name="sla_missed_count" sum="Total"/>
+                <field name="maintenance_cost" sum="Total"/>
+                <field name="currency_id" column_invisible="1"/>
+            </list>
+        </field>
+    </record>
+    <record id="mms_machine_kpi_view_pivot" model="ir.ui.view">
+        <field name="name">mms.machine.kpi.pivot</field>
+        <field name="model">mms.machine.kpi</field>
+        <field name="arch" type="xml">
+            <pivot string="Machinery KPIs">
+                <field name="machine_group_id" type="row"/>
+                <field name="breakdown_count" type="measure"/>
+                <field name="downtime_hours" type="measure"/>
+                <field name="mttr_hours" type="measure"/>
+                <field name="pm_compliance" type="measure"/>
+                <field name="maintenance_cost" type="measure"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="mms_machine_kpi_view_graph" model="ir.ui.view">
+        <field name="name">mms.machine.kpi.graph</field>
+        <field name="model">mms.machine.kpi</field>
+        <field name="arch" type="xml">
+            <graph string="Downtime by Machine" type="bar" order="DESC">
+                <field name="equipment_id"/>
+                <field name="downtime_hours" type="measure"/>
+            </graph>
+        </field>
+    </record>
+    <record id="mms_machine_kpi_view_search" model="ir.ui.view">
+        <field name="name">mms.machine.kpi.search</field>
+        <field name="model">mms.machine.kpi</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="equipment_id"/>
+                <field name="machine_group_id"/>
+                <filter name="critical" string="High / Critical" domain="[('criticality', 'in', ('high', 'critical'))]"/>
+                <filter name="in_service" string="In Service"
+                        domain="[('stage', 'in', ('operational', 'standby', 'under_maintenance'))]"/>
+                <group>
+                    <filter name="group_group" string="Machine Group" context="{'group_by': 'machine_group_id'}"/>
+                    <filter name="group_criticality" string="Criticality" context="{'group_by': 'criticality'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="mms_machine_kpi_action" model="ir.actions.act_window">
+        <field name="name">KPI Dashboard</field>
+        <field name="res_model">mms.machine.kpi</field>
+        <field name="view_mode">graph,pivot,list</field>
+        <field name="context">{'search_default_in_service': 1}</field>
+        <field name="help" type="html">
+            <p>Breakdowns, downtime, MTTR, preventive compliance, time to
+               acknowledge, SLA misses and cost for every registered machine.</p>
+        </field>
+    </record>
+
+    <!-- ================= Process settings ================================ -->
+    <record id="mms_company_view_form" model="ir.ui.view">
+        <field name="name">res.company.form.mms.process</field>
+        <field name="model">res.company</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <form string="MMS Process Settings">
+                <sheet>
+                    <div class="oe_title"><h1><field name="name" readonly="1"/></h1></div>
+                    <group>
+                        <field name="mms_enforce_process"/>
+                        <field name="mms_budget_tolerance_pct"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="mms_process_settings_action" model="ir.actions.server">
+        <field name="name">Process Settings</field>
+        <field name="model_id" ref="base.model_res_company"/>
+        <field name="state">code</field>
+        <field name="code">action = {
+    'type': 'ir.actions.act_window',
+    'name': 'MMS Process Settings',
+    'res_model': 'res.company',
+    'res_id': env.company.id,
+    'view_mode': 'form',
+    'views': [(env.ref('it_maintenance.mms_company_view_form').id, 'form')],
+    'target': 'current',
+}</field>
+    </record>
+</odoo>

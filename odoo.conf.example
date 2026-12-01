@@ -1,0 +1,9 @@
+[options]
+; Set both passwords locally after copying this file to odoo.conf.
+admin_passwd = CHANGE_ME_TO_A_RANDOM_DATABASE_MANAGER_PASSWORD
+db_host = localhost
+db_port = 5432
+db_user = odoo_dev
+db_password = CHANGE_ME_TO_YOUR_POSTGRES_PASSWORD
+addons_path = D:\projects\project-41-oddo\odoo\addons,D:\projects\project-41-oddo\itsm_phase1_scaffold\itsm
+http_port = 8069

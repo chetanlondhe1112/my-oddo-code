@@ -1,0 +1,1759 @@
+Odoo 19 Enterprise ITSM Platform — Phase 1 Architecture
+
+Oct 1, 2026 · @Kruna
+
+Executive summary and key decisions
+
+The platform is built as 16 custom add-ons, one optional Field Service bridge and an install-all suite module on Odoo 19 Enterprise, with Helpdesk as the ticket engine. Roughly 60% of the requested capability is standard Odoo configuration; custom code is limited to ITSM-specific objects (problem, change, CI, licence, event) and the logic Odoo does not have (impact x urgency priority, SLA warning and multi-level escalation, event correlation, AI abstraction).
+
+The 22 suggested modules are consolidated to 16 because several would duplicate one database table or a standard app. Ten decisions drive everything that follows:
+
+Incidents and service requests share one table. Both extend helpdesk.ticket with an it_record_type field (incident / service_request). They get separate menus and actions, but inherit Helpdesk stages, SLA, email alias, portal, ratings, timesheets, Field Service and auto-assignment for free.
+
+Workflow states map to stages, not stage names. Helpdesk stages are per team and editable, so helpdesk.stage gets an it_state key (new, submitted, approval, assigned, in_progress, pending, resolved, closed). All Python logic keys on it_state, so renaming a stage never breaks a rule.
+
+SLA extends Helpdesk SLA. helpdesk.sla already handles team, priority, tags, customer, target stage and working calendar with public holidays. We add response vs resolution kind, warning threshold and an escalation policy; helpdesk.sla.status gets warning and breach timestamps.
+
+Hardware assets extend maintenance.equipment. Repairs are maintenance.request, serials are stock.lot, depreciation is account.asset, purchasing is purchase.order. No parallel asset table.
+
+Approvals use the Approvals app. Catalog and change approvals create approval.request records; CAB is an approval category with a minimum approver count.
+
+Dynamic catalog fields use Odoo Properties. The catalog item holds the property definition; the ticket holds the values. No custom form builder.
+
+Knowledge uses the Knowledge app. knowledge.article is extended with article type, review date, helpful votes and known-error linkage.
+
+Dashboards use spreadsheet dashboards and pivot/graph views. The only custom OWL component is the CMDB dependency graph.
+
+AI goes through a provider-neutral adapter layer, so OpenAI, Azure OpenAI, Gemini, Anthropic or a local model can be swapped by configuration.
+
+New ITSM objects are new models with chatter and activities: problem, change, major incident, CI and relationships, software licence, contract, event and alert.
+
+Licensing note: because the add-ons depend on Enterprise apps, they can only be installed on a licensed Enterprise database. Use OPL-1 or OEEL-1 in the manifests, not LGPL-3.
+
+Requirements standard Odoo cannot meet
+
+Fourteen requirements have no standard Odoo 19 equivalent and need custom code; everything else is configuration or a thin extension.
+
+#
+
+Requirement
+
+Gap in standard Odoo 19
+
+Custom development
+
+1
+
+Priority = Impact + Urgency
+
+Helpdesk priority is a 0-3 star field set by hand
+
+it.priority.matrix model (impact x urgency to priority) and a compute on the ticket
+
+2
+
+Response and resolution SLA, warning threshold, breach
+
+Helpdesk SLA tracks reaching a stage by a deadline; no warning state, no response/resolution split
+
+Fields on helpdesk.sla and helpdesk.sla.status, warning cron every 5 minutes
+
+3
+
+Escalation L1 to L2 to L3 to Manager to IT Head
+
+No escalation chain
+
+it.escalation.policy and it.escalation.level, applied by cron with activities and mail
+
+4
+
+ITSM state machine (New to Reopened)
+
+Stages are free-form per team
+
+it_state on helpdesk.stage, transition guards in Python
+
+5
+
+Major incident: war room, comms plan, timeline, PIR
+
+Nothing equivalent
+
+it.major.incident with a Discuss channel as war room, timeline and comms lines, PIR QWeb report
+
+6
+
+Problem and known error, RCA templates
+
+Nothing equivalent
+
+it.problem, it.rca (5 Why, Fishbone, Pareto, Timeline)
+
+7
+
+Normal, standard and emergency change with CAB
+
+Approvals app handles approval only
+
+it.change with risk scoring, plans, schedule conflict check; approval via approval.request
+
+8
+
+CMDB with CI classes and typed relationships
+
+Maintenance equipment has no relationships or classes
+
+it.ci, it.ci.class, it.ci.relationship, it.ci.relationship.type
+
+9
+
+Dependency graph visualisation
+
+No graph view for arbitrary relations
+
+One OWL client action rendering an SVG graph
+
+10
+
+Software licence entitlement and compliance
+
+No software asset concept
+
+it.software.product, it.license, it.license.allocation with compliance computes
+
+11
+
+Event correlation, deduplication, alert to incident
+
+Nothing equivalent
+
+it.event, it.alert, it.correlation.rule, REST endpoint
+
+12
+
+IT contracts (AMC, support, licence) with expiry
+
+Purchase agreements cover pricing, not contract lifecycle
+
+it.contract linked to vendor, PO, assets, CIs, licences
+
+13
+
+Provider-neutral AI with token tracking, PII masking, audit
+
+The Odoo 19 AI app ships OpenAI and Gemini providers, agents and AI server actions, but no ITSM functions, usage ledger or PII masking
+
+it.ai.provider, it.ai.prompt, it.ai.log, adapter classes; native AI app kept for Ask AI and agents
+
+14
+
+Integration framework (Entra ID, Intune, SCCM, monitoring, Teams, Slack)
+
+No generic connector framework
+
+it.integration.endpoint, it.integration.log, queue with retry
+
+Reused as-is or with small extensions: Helpdesk portal, ratings, email gateway, timesheets, Field Service, Knowledge, Approvals, Maintenance, Inventory, Purchase, Accounting assets, Documents, Calendar, Discuss, Activities and spreadsheet dashboards.
+
+AI app sources: Odoo 19 AI app overview, native providers and agents.
+
+Solution architecture
+
+Each add-on owns one ITSM domain and depends only on the layers below it, so any subset can be installed and upgraded independently.
+
+Module
+
+Technical name
+
+Depends on
+
+Standard apps reused
+
+Main custom models / extensions
+
+IT Services Core
+
+it_service_core
+
+mail, hr, resource, portal
+
+Employees, Discuss, Activities
+
+it.service, it.category, it.priority.matrix, security groups, root menu, settings
+
+CMDB
+
+it_cmdb
+
+it_service_core, web
+
+none
+
+it.ci, it.ci.class, it.ci.relationship, it.ci.relationship.type, OWL graph
+
+Contracts and Vendors
+
+it_contract
+
+it_cmdb, purchase, documents
+
+Purchase, Documents, Contacts
+
+it.contract; vendors stay res.partner
+
+Hardware Assets
+
+it_asset
+
+it_contract, maintenance, stock, account_asset
+
+Maintenance, Inventory, Asset accounting
+
+extends maintenance.equipment; it.asset.lifecycle.log
+
+Software Assets and Licences
+
+it_software_asset
+
+it_asset
+
+Purchase, Products
+
+it.software.product, it.license, it.license.allocation
+
+Service Desk (Incidents + Requests)
+
+it_service_desk
+
+it_cmdb, helpdesk, helpdesk_timesheet, maintenance
+
+Helpdesk, Timesheets
+
+extends helpdesk.ticket, helpdesk.stage, helpdesk.team
+
+SLA and Escalation
+
+it_sla
+
+it_service_desk
+
+Helpdesk SLA, working calendars
+
+extends helpdesk.sla, helpdesk.sla.status; it.escalation.policy, it.escalation.level
+
+Knowledge
+
+it_knowledge
+
+it_service_desk, knowledge
+
+Knowledge
+
+extends knowledge.article; it.kb.feedback
+
+Service Catalog and Portal
+
+it_service_catalog
+
+it_sla, approvals, project
+
+Approvals, Project, Portal
+
+it.catalog.category, it.catalog.item, it.catalog.task.template
+
+Major Incident
+
+it_major_incident
+
+it_sla
+
+Discuss, Calendar
+
+it.major.incident, it.mi.timeline, it.mi.communication
+
+Problem
+
+it_problem
+
+it_knowledge
+
+Knowledge
+
+it.problem, it.rca, it.rca.line
+
+Change
+
+it_change
+
+it_service_desk, approvals, calendar, project
+
+Approvals, Calendar, Project
+
+it.change, it.change.risk.question, it.change.blackout
+
+Event Management
+
+it_event_management
+
+it_service_desk
+
+none
+
+it.event, it.alert, it.correlation.rule, it.event.source
+
+AI Services
+
+it_service_ai
+
+it_problem, it_change, it_software_asset
+
+AI app (optional adapter)
+
+it.ai.provider, it.ai.prompt.template, it.ai.log
+
+Integration Framework
+
+it_service_integration
+
+it_event_management, it_software_asset
+
+none
+
+it.integration.endpoint, it.integration.mapping, it.integration.job, it.integration.log
+
+Reporting and Dashboards
+
+it_service_reporting
+
+it_major_incident, it_problem, it_change, it_service_catalog, it_software_asset, spreadsheet_dashboard
+
+Spreadsheet dashboards, pivot, graph
+
+SQL report views (_auto = False), QWeb reports
+
+Field Service bridge (optional)
+
+it_service_fsm
+
+it_service_desk, helpdesk_fsm
+
+Field Service
+
+on-site task from ticket, asset on task
+
+IT Services Suite
+
+it_service_suite
+
+all of the above except the FSM bridge
+
+none
+
+none: one-click install
+
+What changed from the suggested list: Incident and Service Request merge into it_service_desk (one table). Monitoring and Event merge. Vendor merges into Contracts because vendors are res.partner. Licence merges into Software Assets. Dashboard merges into Reporting. Service Project is dropped: Helpdesk timesheets plus project.task generated by catalog and change cover it. The Odoo standard module named event is for conferences, so the event module is named it_event_management to avoid confusion.
+
+Module dependency diagram
+
+
+
+module dependency tiers · 18 add-ons
+
+Service desk is the hub for every process module, so it is built and stabilised before anything above it.
+
+OOB vs customization matrix
+
+Of 32 capabilities, 12 are fully standard, 8 are standard plus an extension, and 12 need new logic or a new model. Full = works after configuration; Partial = standard base plus custom fields or logic; None = custom build. The "Why custom" column refers to the gap numbers in the previous section.
+
+Capability
+
+Odoo OOB
+
+Configuration
+
+Customization
+
+Module
+
+Integration
+
+AI
+
+Why custom
+
+Ticket intake (email, portal, form)
+
+Full
+
+Helpdesk team aliases, portal
+
+none
+
+it_service_desk
+
+Email gateway
+
+Classification
+
+none
+
+Incident record and fields
+
+Partial
+
+Teams, stages, tags
+
+Impact, urgency, CI, service, record type
+
+it_service_desk
+
+none
+
+Summary
+
+4
+
+Service request record
+
+Partial
+
+Separate team per desk
+
+Catalog link, property values
+
+it_service_desk
+
+none
+
+none
+
+4
+
+Priority = Impact + Urgency
+
+None
+
+Matrix rows
+
+Compute
+
+it_service_core
+
+none
+
+Priority suggestion
+
+1
+
+Auto-assignment
+
+Full
+
+Team assignment method (balanced / random)
+
+Skill/group rule optional
+
+it_service_desk
+
+none
+
+Assignment suggestion
+
+none
+
+Duplicate detection
+
+None
+
+Threshold
+
+Similarity search on open tickets
+
+it_service_desk
+
+none
+
+Embedding match
+
+none
+
+Response and resolution SLA
+
+Partial
+
+SLA policies, calendars, holidays
+
+Kind, warning %, breach flags
+
+it_sla
+
+none
+
+Breach prediction
+
+2
+
+Escalation levels
+
+None
+
+Policy levels
+
+Cron, activities, reassign
+
+it_sla
+
+Teams/Slack
+
+none
+
+3
+
+Major incident
+
+None
+
+Templates
+
+New model, war room channel
+
+it_major_incident
+
+Teams, SMS
+
+Detection
+
+5
+
+Post Incident Review
+
+None
+
+Report template
+
+QWeb PIR
+
+it_major_incident
+
+none
+
+Draft PIR
+
+5
+
+Problem and known error
+
+None
+
+RCA templates
+
+New model
+
+it_problem
+
+none
+
+Root cause, candidates
+
+6
+
+Change types and workflow
+
+None
+
+Change models
+
+New model, guards
+
+it_change
+
+none
+
+Risk score
+
+7
+
+CAB approval
+
+Full
+
+Approval category, min approvers
+
+Link to change
+
+it_change
+
+none
+
+none
+
+7
+
+Change calendar and conflicts
+
+Partial
+
+Calendar view
+
+Blackout and overlap check
+
+it_change
+
+none
+
+none
+
+7
+
+Service catalog
+
+Partial
+
+Categories, items
+
+Catalog model, portal pages
+
+it_service_catalog
+
+none
+
+Request routing
+
+none
+
+Dynamic catalog fields
+
+Full
+
+Properties on item
+
+none
+
+it_service_catalog
+
+none
+
+none
+
+none
+
+Fulfilment tasks
+
+Full
+
+Task templates
+
+Generate project.task
+
+it_service_catalog
+
+none
+
+none
+
+none
+
+Knowledge articles
+
+Full
+
+Article tree, permissions
+
+Type, review date, votes
+
+it_knowledge
+
+none
+
+Article from ticket
+
+none
+
+Article suggestion
+
+None
+
+none
+
+Search on ticket text
+
+it_knowledge
+
+none
+
+Semantic match
+
+none
+
+CMDB and relationships
+
+None
+
+CI classes
+
+New models
+
+it_cmdb
+
+Discovery tools
+
+Anomaly
+
+8
+
+Dependency graph
+
+None
+
+none
+
+OWL client action
+
+it_cmdb
+
+none
+
+none
+
+9
+
+Hardware asset
+
+Partial
+
+Equipment categories
+
+Lifecycle state, CI link
+
+it_asset
+
+Intune, SCCM
+
+Replacement
+
+none
+
+Repair, warranty, AMC
+
+Full
+
+Maintenance teams, warranty date
+
+Contract link
+
+it_asset
+
+none
+
+none
+
+none
+
+Depreciation
+
+Full
+
+Asset models
+
+none
+
+it_asset
+
+Accounting
+
+none
+
+none
+
+Procurement
+
+Full
+
+Purchase, vendors
+
+Request to RFQ action
+
+it_asset
+
+ERP
+
+none
+
+none
+
+Software licences
+
+None
+
+Licence types
+
+New models, compliance
+
+it_software_asset
+
+Intune, SCCM
+
+Optimisation
+
+10
+
+Contracts and expiry
+
+Partial
+
+Documents folders
+
+New model, expiry cron
+
+it_contract
+
+Procurement
+
+none
+
+12
+
+Events and alerts
+
+None
+
+Correlation rules
+
+New models, REST
+
+it_event_management
+
+Monitoring tools
+
+Correlation
+
+11
+
+Notifications
+
+Full
+
+Mail templates, followers
+
+Template per event
+
+all
+
+Teams, Slack
+
+none
+
+none
+
+Customer feedback
+
+Full
+
+Helpdesk ratings
+
+none
+
+it_service_desk
+
+none
+
+Sentiment
+
+none
+
+Dashboards and reports
+
+Full
+
+Spreadsheet dashboards, pivots
+
+SQL views, QWeb
+
+it_service_reporting
+
+none
+
+Trend analysis
+
+none
+
+AI services
+
+Partial
+
+AI app providers
+
+Provider layer, logs, masking
+
+it_service_ai
+
+LLM APIs
+
+All above
+
+13
+
+Data model
+
+The ticket (helpdesk.ticket) and the CI (it.ci) are the two hubs: every other record links to one or both, and no ITSM fact is stored twice. Full field lists (type, required, default, index, constraints) are delivered per model in the phase that builds it; this is the relationship map.
+
+New models
+
+Model
+
+Technical name
+
+Mixins
+
+Key fields
+
+Many2one
+
+One2many / Many2many
+
+Service
+
+it.service
+
+mail.thread
+
+name, service_type (business / technical / application), criticality, active
+
+owner_id (res.users), support_team_id (helpdesk.team), parent_id
+
+M2M ci_ids
+
+Category
+
+it.category
+
+none
+
+name, record_type, complete_name
+
+parent_id, service_id, default_team_id
+
+O2M child_ids
+
+Priority matrix
+
+it.priority.matrix
+
+none
+
+impact, urgency, priority, company_id
+
+none
+
+none; unique (impact, urgency, company)
+
+CI class
+
+it.ci.class
+
+none
+
+name, code, icon, is_hardware
+
+parent_id
+
+O2M ci_ids
+
+Configuration item
+
+it.ci
+
+mail.thread, mail.activity.mixin
+
+ci_number, name, environment, status, criticality, hostname, ip_address, serial_no
+
+class_id, owner_id, support_team_id, location_id, manufacturer_id, equipment_id, service_id, company_id
+
+O2M relation_out_ids, relation_in_ids; M2M contract_ids
+
+CI relationship type
+
+it.ci.relationship.type
+
+none
+
+name, inverse_name (depends on / used by, runs on, hosted on, connects to, uses, supports, contains)
+
+none
+
+none
+
+CI relationship
+
+it.ci.relationship
+
+none
+
+none
+
+source_ci_id, target_ci_id, type_id
+
+none; unique (source, target, type), no self-link
+
+Major incident
+
+it.major.incident
+
+mail.thread, mail.activity.mixin
+
+name, state, business_impact, declared_at, resolved_at
+
+ticket_id (parent), manager_id, channel_id (discuss.channel)
+
+O2M timeline_ids, communication_ids; M2M ticket_ids, ci_ids, service_ids, stakeholder_ids
+
+Problem
+
+it.problem
+
+mail.thread, mail.activity.mixin
+
+name, state, is_known_error, root_cause, workaround, permanent_fix
+
+service_id, ci_id, owner_id, article_id (knowledge.article)
+
+M2M ticket_ids, change_ids; O2M rca_ids
+
+RCA
+
+it.rca
+
+none
+
+method (five_why / fishbone / pareto / timeline), conclusion
+
+problem_id
+
+O2M line_ids
+
+Change
+
+it.change
+
+mail.thread, mail.activity.mixin
+
+name, change_type, state, risk, impact, urgency, planned_start, planned_end, plans (html), result
+
+service_id, owner_id, approval_request_id, standard_template_id
+
+M2M ci_ids, ticket_ids, problem_ids, cab_member_ids; O2M task_ids (project.task)
+
+Catalog item
+
+it.catalog.item
+
+mail.thread
+
+name, description, cost, requires_approval, variable_definition (properties definition)
+
+category_id, service_id, owner_id, team_id, sla_id, approval_category_id
+
+O2M task_template_ids
+
+Software product
+
+it.software.product
+
+none
+
+name, version, license_type
+
+publisher_id (res.partner), product_id
+
+O2M license_ids
+
+Licence
+
+it.license
+
+mail.thread
+
+entitlement_qty, used_qty (compute), available_qty (compute), expiry_date, renewal_date, unit_cost, compliance (compute)
+
+software_id, contract_id, company_id
+
+O2M allocation_ids
+
+Licence allocation
+
+it.license.allocation
+
+none
+
+allocated_on, revoked_on
+
+license_id, employee_id, equipment_id, ci_id
+
+none
+
+Contract
+
+it.contract
+
+mail.thread, mail.activity.mixin
+
+name, contract_type (warranty / AMC / support / licence / lease), start, end, value, notice_days, state
+
+vendor_id (res.partner), purchase_id, company_id
+
+M2M ci_ids, equipment_ids, license_ids
+
+Escalation policy
+
+it.escalation.policy
+
+none
+
+name
+
+none
+
+O2M level_ids (sequence, trigger_pct, target user or group, action)
+
+Event
+
+it.event
+
+none
+
+source_ref, fingerprint (indexed), severity, message, payload (json), occurred_at, state
+
+source_id, ci_id, alert_id
+
+none
+
+Alert
+
+it.alert
+
+mail.thread
+
+fingerprint, severity, count, first_seen, last_seen, state
+
+ci_id, ticket_id, rule_id
+
+O2M event_ids
+
+AI log
+
+it.ai.log
+
+none
+
+feature, prompt_hash, tokens_in, tokens_out, latency_ms, status, error
+
+provider_id, user_id, res_model + res_id
+
+none
+
+Extended standard models
+
+Model
+
+Added fields
+
+helpdesk.ticket
+
+it_record_type, impact, urgency, it_priority (compute, stored), service_id, category_id, ci_id, equipment_id, catalog_item_id, catalog_values (properties), problem_id, change_ids, major_incident_id, duplicate_of_id, resolution_notes, first_response_at
+
+helpdesk.stage
+
+it_state (selection)
+
+helpdesk.team
+
+it_record_type, escalation_policy_id
+
+helpdesk.sla
+
+sla_kind (response / resolution), warning_pct, escalation_policy_id
+
+helpdesk.sla.status
+
+warning_at, warned, breached_at
+
+maintenance.equipment
+
+lifecycle_state, ci_id, contract_ids, lot_id (stock.lot), account_asset_id
+
+knowledge.article
+
+it_article_type, review_date, helpful_count, not_helpful_count, service_id, problem_id
+
+The it_priority compute reads it.priority.matrix and writes the standard priority field, so Helpdesk SLA rules keyed on priority keep working unchanged.
+
+End-to-end ITSM process flow
+
+
+
+end-to-end ITSM flow · 3 streams
+
+Incidents and requests are the same Helpdesk ticket with different stages, so one SLA engine and one portal serve both. Published knowledge articles flow back into incident suggestions. Detailed state diagrams and trigger-condition-action tables for each process ship with the phase that builds it.
+
+Process
+
+States
+
+Service request
+
+New, Submitted, Approval Required, Approved, Assigned, In Progress, Pending, Resolved, Closed, Reopened
+
+Incident
+
+New, Assigned, In Progress, Pending, Resolved, Closed, Reopened
+
+Problem
+
+Identification, Investigation, Root Cause Analysis, Known Error, Fix Planned, Change Required, Resolved, Closed
+
+Change
+
+Draft, Assessment, Approval, Scheduled, Implementation, Validation, Completed, Closed
+
+Hardware asset
+
+Requested, Purchased, Received, Stock, Assigned, In Use, Repair, Retired, Disposed
+
+Security architecture
+
+Twelve groups, linked by implied groups so a higher role inherits the lower one, and every custom model gets ACLs plus a multi-company record rule from day one. Portal users never get backend groups; they see only their own records through portal record rules.
+
+Group
+
+XML id
+
+Implies
+
+Sees
+
+Can do
+
+IT User
+
+group_it_user
+
+base.group_user
+
+Own tickets, published articles
+
+Raise tickets, approve own requests
+
+Service Desk Agent
+
+group_it_agent
+
+IT User, helpdesk.group_helpdesk_user
+
+Tickets of own teams
+
+Create, assign, resolve tickets
+
+IT Engineer
+
+group_it_engineer
+
+Agent
+
+Tickets, CIs, assets of own teams
+
+Work tickets, change tasks, update CIs
+
+Problem Manager
+
+group_it_problem_manager
+
+Engineer
+
+All problems
+
+Own problems, publish known errors
+
+Change Manager
+
+group_it_change_manager
+
+Engineer
+
+All changes
+
+Schedule, approve standard changes
+
+CAB Member
+
+group_it_cab
+
+IT User
+
+Changes in approval
+
+Approve or reject
+
+Asset Manager
+
+group_it_asset_manager
+
+Engineer
+
+All assets, licences, contracts
+
+Lifecycle, allocation, disposal
+
+CMDB Manager
+
+group_it_cmdb_manager
+
+Engineer
+
+All CIs
+
+Classes, relationships, imports
+
+Service Owner
+
+group_it_service_owner
+
+IT User
+
+Records of owned services
+
+Approve catalog items, read reports
+
+IT Manager
+
+group_it_manager
+
+all operational roles
+
+All records in allowed companies
+
+Configure teams, SLA, catalog
+
+IT Head
+
+group_it_head
+
+IT Manager
+
+Everything, dashboards
+
+Executive escalation target
+
+Administrator
+
+group_it_admin
+
+IT Head, base.group_system for IT settings only
+
+Everything
+
+AI providers, integrations, security
+
+Rules applied to every custom model:
+
+Multi-company: company_id in company_ids record rule; _check_company_auto = True with check_company=True on relational fields.
+
+Team scope: agents and engineers see tickets whose team they belong to, plus tickets assigned to them.
+
+Service scope: service owners see only records linked to services they own.
+
+Sensitive data: AI API keys and integration secrets are restricted to group_it_admin via field groups=, never read by templates. Ticket text sent to AI passes through PII masking first.
+
+No blanket sudo(): elevated access only in crons and inbound webhooks, each with a technical user and an audit log row.
+
+Effort estimates
+
+The full platform is about 253 person-days: roughly 4 months for a team of three senior Odoo developers, or 12 months for one. Estimates assume a developer experienced in Odoo 19, and exclude client data migration, UAT and change management.
+
+Module
+
+Config (pd)
+
+Dev (pd)
+
+Integration (pd)
+
+Testing (pd)
+
+Deploy (pd)
+
+Docs (pd)
+
+Total (pd)
+
+it_service_integration
+
+1
+
+10
+
+12
+
+5
+
+1
+
+2
+
+31
+
+it_service_ai
+
+1
+
+12
+
+3
+
+4
+
+0.5
+
+1.5
+
+22
+
+it_service_desk
+
+3
+
+10
+
+0
+
+4
+
+0.5
+
+2
+
+19.5
+
+it_service_catalog
+
+3
+
+9
+
+0
+
+3
+
+0.5
+
+1.5
+
+17
+
+it_change
+
+2
+
+9
+
+0
+
+3.5
+
+0.5
+
+1.5
+
+16.5
+
+it_cmdb
+
+1
+
+10
+
+0
+
+3
+
+0.5
+
+1.5
+
+16
+
+it_service_reporting
+
+3
+
+8
+
+0
+
+3
+
+0.5
+
+1.5
+
+16
+
+it_sla
+
+2
+
+8
+
+0
+
+4
+
+0.5
+
+1
+
+15.5
+
+it_event_management
+
+1
+
+8
+
+2
+
+3
+
+0.5
+
+1
+
+15.5
+
+it_asset
+
+2
+
+7
+
+0
+
+2.5
+
+0.5
+
+1.5
+
+13.5
+
+it_major_incident
+
+1
+
+7
+
+0
+
+2.5
+
+0.5
+
+1
+
+12
+
+it_software_asset
+
+1
+
+7
+
+0
+
+2.5
+
+0.5
+
+1
+
+12
+
+it_service_core
+
+2
+
+6
+
+0
+
+2
+
+0.5
+
+1
+
+11.5
+
+it_problem
+
+1
+
+6
+
+0
+
+2
+
+0.5
+
+1
+
+10.5
+
+it_contract
+
+1
+
+4
+
+0
+
+1.5
+
+0.5
+
+1
+
+8
+
+it_knowledge
+
+1
+
+4
+
+0
+
+1.5
+
+0.5
+
+1
+
+8
+
+it_service_fsm
+
+1
+
+2
+
+0
+
+1
+
+0.5
+
+0.5
+
+5
+
+it_service_suite
+
+0
+
+0.5
+
+0
+
+1
+
+1
+
+0.5
+
+3
+
+Total
+
+27
+
+127.5
+
+17
+
+49
+
+10
+
+22
+
+252.5
+
+The integration figure covers the framework plus two connectors (Entra ID and one monitoring tool); each further connector adds about 5 to 8 person-days.
+
+Implementation roadmap and Phase 1 results
+
+Phase 1 passed: 18 module manifests parse, no dependency cycles, no redundant dependencies, and a clean install order exists. Each later phase ends with the same gate: Python and XML validated, ACLs for every new model, a test database install and upgrade, and corrected code before moving on.
+
+Architecture and dependency analysis (this document, scaffold). Done.
+
+Core framework: it_service_core, it_cmdb. Groups, menus, services, categories, priority matrix, CI model and relationships.
+
+Incident and Service Request: it_service_desk. Ticket extension, it_state stages, priority compute, duplicate detection.
+
+Problem and Change: it_problem, it_change, it_major_incident.
+
+Service Catalog and SLA: it_sla, it_service_catalog. Escalation engine, catalog properties, approvals, task generation.
+
+CMDB graph and Asset Management: OWL graph, it_contract, it_asset, it_software_asset.
+
+Knowledge and Portal: it_knowledge, portal catalog, knowledge search, approvals on portal.
+
+Notifications and Automation: mail templates, automated actions and crons across all modules.
+
+Reports and Dashboards: it_service_reporting.
+
+AI capabilities: it_service_ai.
+
+Integrations: it_service_integration plus first connectors.
+
+Testing and deployment: full test suite, demo data set, admin and user guides, it_service_suite.
+
+Phase 1 validation output
+
+Check
+
+Result
+
+Manifest syntax and required keys (18 modules)
+
+Pass
+
+Version prefix 19.0
+
+Pass
+
+Dependency cycles
+
+None
+
+Redundant dependencies
+
+None after trimming the suite to its 3 leaf modules
+
+Install order
+
+core, cmdb, contract, asset, service_desk, change, event_management, knowledge, problem, fsm, sla, major_incident, service_catalog, software_asset, ai, integration, reporting, suite
+
+Community module names on the Odoo 19.0 branch (mail, hr, resource, portal, web, purchase, stock, maintenance, project, calendar, spreadsheet_dashboard)
+
+Confirmed present
+
+Enterprise module names (helpdesk, helpdesk_timesheet, helpdesk_fsm, knowledge, approvals, documents, account_asset)
+
+Not verifiable here (private repo): run the validator with --enterprise against your source
+
+The scaffold ships with tools/validate_dependencies.py, which repeats these checks on your server. The modules are empty skeletons, so install only on a test database until Phase 2 lands.
+
+Phase 1 deliverables still to come in later phases: workflow tables (trigger, condition, action, notification, SLA impact, next state, audit) per process, integration specs per connector, and test cases, each delivered with the phase that builds them.

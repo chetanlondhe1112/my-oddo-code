@@ -1,0 +1,542 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="maintenance_equipment_view_form_it_maintenance" model="ir.ui.view">
+        <field name="name">maintenance.equipment.form.mms.maintenance</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_view_form"/>
+        <field name="arch" type="xml">
+            <!-- Lifecycle header: statusbar + governed stage buttons -->
+            <xpath expr="//form/sheet" position="before">
+                <header invisible="not is_mms_asset">
+                    <field name="mms_can_procurement" invisible="1"/>
+                    <field name="mms_can_received" invisible="1"/>
+                    <field name="mms_can_installation" invisible="1"/>
+                    <field name="mms_can_commissioning" invisible="1"/>
+                    <field name="mms_can_operational" invisible="1"/>
+                    <field name="mms_can_standby" invisible="1"/>
+                    <field name="mms_can_overhaul" invisible="1"/>
+                    <field name="mms_can_decommissioned" invisible="1"/>
+                    <field name="mms_can_disposed" invisible="1"/>
+                    <field name="mms_can_change_stage" invisible="1"/>
+                    <button name="action_mms_open_lifecycle_wizard" type="object" class="btn-primary"
+                            string="Start Procurement" context="{'mms_target_stage': 'procurement'}"
+                            invisible="(mms_lifecycle_stage != 'planned') or not mms_can_procurement"/>
+                    <button name="action_mms_open_lifecycle_wizard" type="object" class="btn-primary"
+                            string="Mark Received" context="{'mms_target_stage': 'received'}"
+                            invisible="(mms_lifecycle_stage != 'procurement') or not mms_can_received"/>
+                    <button name="action_mms_open_lifecycle_wizard" type="object" class="btn-primary"
+                            string="Start Installation" context="{'mms_target_stage': 'installation'}"
+                            invisible="(mms_lifecycle_stage != 'received') or not mms_can_installation"/>
+                    <button name="action_mms_open_lifecycle_wizard" type="object" class="btn-primary"
+                            string="Start Commissioning" context="{'mms_target_stage': 'commissioning'}"
+                            invisible="(mms_lifecycle_stage not in ('installation', 'overhaul')) or not mms_can_commissioning"/>
+                    <button name="action_mms_open_lifecycle_wizard" type="object" class="btn-primary"
+                            string="Release to Production" context="{'mms_target_stage': 'operational'}"
+                            invisible="(mms_lifecycle_stage not in ('commissioning', 'under_maintenance', 'standby')) or not mms_can_operational"/>
+                    <button name="action_mms_open_lifecycle_wizard" type="object"
+                            string="Put on Standby" context="{'mms_target_stage': 'standby'}"
+                            invisible="(mms_lifecycle_stage not in ('operational', 'decommissioned')) or not mms_can_standby"/>
+                    <button name="action_mms_open_lifecycle_wizard" type="object"
+                            string="Start Overhaul" context="{'mms_target_stage': 'overhaul'}"
+                            invisible="(mms_lifecycle_stage not in ('operational', 'under_maintenance')) or not mms_can_overhaul"/>
+                    <button name="action_mms_open_lifecycle_wizard" type="object"
+                            string="Decommission" context="{'mms_target_stage': 'decommissioned'}"
+                            invisible="(mms_lifecycle_stage not in ('operational', 'under_maintenance', 'overhaul', 'standby')) or not mms_can_decommissioned"/>
+                    <button name="action_mms_open_lifecycle_wizard" type="object"
+                            string="Dispose" context="{'mms_target_stage': 'disposed'}"
+                            invisible="(mms_lifecycle_stage != 'decommissioned') or not mms_can_disposed"/>
+                    <button name="action_mms_open_lifecycle_wizard" type="object"
+                            string="Change Stage…"
+                            invisible="(mms_lifecycle_stage == 'disposed') or not mms_can_change_stage"/>
+                    <!-- Process steps owned by other roles -->
+                    <field name="mms_budget_variance_pending" invisible="1"/>
+                    <button name="action_mms_approve_budget_variance" type="object" class="btn-warning"
+                            string="Approve Budget Variance" invisible="not mms_budget_variance_pending"
+                            groups="it_maintenance.group_mms_finance,it_maintenance.group_it_maintenance_manager"/>
+                    <button name="action_mms_record_delivery" type="object" string="Record Delivery"
+                            invisible="mms_lifecycle_stage != 'procurement'"
+                            groups="it_maintenance.group_mms_stores,it_maintenance.group_it_maintenance_manager"/>
+                    <button name="action_mms_shift_check" type="object" string="Shift Check"
+                            invisible="mms_lifecycle_stage not in ('operational', 'standby')"
+                            groups="it_maintenance.group_mms_operator,it_maintenance.group_mms_prod_supervisor,it_maintenance.group_it_maintenance_technician"/>
+                    <button name="action_mms_new_request" type="object" string="Request Overhaul"
+                            context="{'mms_request_type': 'overhaul'}"
+                            invisible="mms_lifecycle_stage not in ('operational', 'under_maintenance')"
+                            groups="it_maintenance.group_it_maintenance_manager"/>
+                    <button name="action_mms_new_request" type="object" string="Request Decommission"
+                            context="{'mms_request_type': 'decommission'}"
+                            invisible="mms_lifecycle_stage not in ('operational', 'under_maintenance', 'overhaul', 'standby')"
+                            groups="it_maintenance.group_it_maintenance_manager,it_maintenance.group_mms_prod_head"/>
+                    <button name="action_mms_new_request" type="object" string="Request Disposal"
+                            context="{'mms_request_type': 'disposal'}"
+                            invisible="mms_lifecycle_stage != 'decommissioned'"
+                            groups="it_maintenance.group_it_maintenance_manager,it_maintenance.group_mms_finance"/>
+                    <field name="mms_lifecycle_stage" widget="statusbar"
+                           statusbar_visible="planned,procurement,received,installation,commissioning,operational"/>
+                </header>
+            </xpath>
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_mms_view_requests" type="object" class="oe_stat_button" icon="fa-check-square-o"
+                        invisible="not is_mms_asset" groups="it_maintenance.group_mms_user">
+                    <field name="mms_machinery_request_count" widget="statinfo" string="Requests"/>
+                </button>
+                <button name="action_mms_view_inspections" type="object" class="oe_stat_button" icon="fa-truck"
+                        invisible="not is_mms_asset or not mms_inspection_count" groups="it_maintenance.group_mms_user">
+                    <field name="mms_inspection_count" widget="statinfo" string="Deliveries"/>
+                </button>
+                <button name="action_mms_view_shift_checks" type="object" class="oe_stat_button" icon="fa-clipboard"
+                        invisible="not is_mms_asset or not mms_shift_check_count" groups="it_maintenance.group_mms_user">
+                    <field name="mms_shift_check_count" widget="statinfo" string="Shift Checks"/>
+                </button>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_title')]" position="before">
+                <div class="alert alert-warning" role="alert"
+                     invisible="not is_mms_asset or not mms_missing_requirements">
+                    <strong>Before moving to <field name="mms_next_stage" readonly="1" class="d-inline"/>, complete:</strong>
+                    <field name="mms_missing_requirements" readonly="1" nolabel="1" class="d-block"/>
+                </div>
+            </xpath>
+            <xpath expr="//div[hasclass('oe_title')]" position="before">
+                <div class="alert alert-info py-1" role="status"
+                     invisible="not is_mms_asset or not mms_locked_summary">
+                    <i class="fa fa-lock me-1" title="Locked"/>
+                    Locked in this stage: <field name="mms_locked_summary" readonly="1" class="d-inline"/>
+                </div>
+            </xpath>
+            <!-- Field-lock matrix: the server enforces the same rules in
+                 maintenance.equipment.write(). -->
+            <xpath expr="//field[@name='name']" position="attributes">
+                <attribute name="readonly">mms_ro_identity</attribute>
+            </xpath>
+            <xpath expr="//field[@name='maintenance_team_id']" position="attributes">
+                <attribute name="required">is_mms_asset</attribute>
+                <attribute name="readonly">mms_ro_team</attribute>
+            </xpath>
+            <xpath expr="//field[@name='technician_user_id']" position="attributes">
+                <attribute name="readonly">mms_ro_team</attribute>
+            </xpath>
+            <xpath expr="//field[@name='location_id']" position="attributes">
+                <attribute name="readonly">mms_ro_placement</attribute>
+            </xpath>
+            <xpath expr="//page[@name='product_information']//field[@name='partner_id']" position="attributes">
+                <attribute name="readonly">mms_ro_commercial</attribute>
+            </xpath>
+            <xpath expr="//page[@name='product_information']//field[@name='partner_ref']" position="attributes">
+                <attribute name="readonly">mms_ro_commercial</attribute>
+            </xpath>
+            <xpath expr="//page[@name='product_information']//field[@name='model']" position="attributes">
+                <attribute name="readonly">mms_ro_technical</attribute>
+            </xpath>
+            <xpath expr="//page[@name='product_information']//field[@name='serial_no']" position="attributes">
+                <attribute name="readonly">mms_ro_technical</attribute>
+            </xpath>
+            <xpath expr="//page[@name='product_information']//field[@name='warranty_date']" position="attributes">
+                <attribute name="readonly">mms_ro_warranty</attribute>
+            </xpath>
+            <!-- Machinery uses a purchase amount with its own currency; Odoo's
+                 plain Cost is kept in sync and hidden for machinery. -->
+            <xpath expr="//page[@name='product_information']//field[@name='cost']" position="attributes">
+                <attribute name="invisible">is_mms_asset</attribute>
+            </xpath>
+            <xpath expr="//page[@name='product_information']//field[@name='cost']" position="after">
+                <field name="mms_purchase_currency_id" invisible="not is_mms_asset"
+                       readonly="mms_ro_commercial" options="{'no_create': True}"
+                       groups="maintenance.group_equipment_manager,it_maintenance.group_mms_procurement,it_maintenance.group_mms_finance,it_maintenance.group_mms_plant_head"/>
+                <field name="mms_purchase_amount" invisible="not is_mms_asset"
+                       readonly="mms_ro_commercial"
+                       groups="maintenance.group_equipment_manager,it_maintenance.group_mms_procurement,it_maintenance.group_mms_finance,it_maintenance.group_mms_plant_head"/>
+                <field name="mms_cost_company" invisible="not is_mms_asset or mms_purchase_currency_id == mms_company_currency_id"
+                       groups="maintenance.group_equipment_manager,it_maintenance.group_mms_procurement,it_maintenance.group_mms_finance,it_maintenance.group_mms_plant_head"/>
+                <field name="mms_purchase_rate" invisible="not is_mms_asset or mms_purchase_currency_id == mms_company_currency_id"
+                       groups="maintenance.group_equipment_manager,it_maintenance.group_mms_procurement,it_maintenance.group_mms_finance,it_maintenance.group_mms_plant_head"/>
+                <field name="mms_company_currency_id" invisible="1"/>
+            </xpath>
+            <xpath expr="//page[@name='product_information']//field[@name='partner_ref']" position="after">
+                <field name="mms_po_number" invisible="not is_mms_asset" readonly="mms_ro_commercial"/>
+                <field name="mms_po_date" invisible="not is_mms_asset" readonly="mms_ro_commercial"/>
+            </xpath>
+            <xpath expr="//page[@name='product_information']/group/group[1]" position="inside">
+                <field name="is_mms_asset" readonly="is_mms_asset and id"/>
+            </xpath>
+            <xpath expr="//page[@name='description']" position="before">
+                <page string="Machinery Lifecycle"
+                      name="mms_machinery_lifecycle"
+                      groups="it_maintenance.group_mms_user"
+                      invisible="not is_mms_asset">
+                    <group>
+                        <group string="Machine (required at registration)">
+                            <field name="mms_ro_identity" invisible="1"/>
+                            <field name="mms_ro_criticality" invisible="1"/>
+                            <field name="mms_ro_commercial" invisible="1"/>
+                            <field name="mms_ro_technical" invisible="1"/>
+                            <field name="mms_ro_warranty" invisible="1"/>
+                            <field name="mms_ro_placement" invisible="1"/>
+                            <field name="mms_ro_team" invisible="1"/>
+                            <field name="mms_ro_amc" invisible="1"/>
+                            <field name="mms_ro_dates" invisible="1"/>
+                            <field name="mms_ro_disposal" invisible="1"/>
+                            <field name="mms_machine_type" required="is_mms_asset" readonly="mms_ro_identity"/>
+                            <field name="mms_criticality" required="is_mms_asset" readonly="mms_ro_criticality"/>
+                            <field name="mms_machine_group_id" readonly="mms_ro_placement"/>
+                            <field name="mms_production_line" readonly="mms_ro_placement"/>
+                            <field name="mms_manufacturer" readonly="mms_ro_technical"/>
+                            <field name="mms_model_number" readonly="mms_ro_technical"/>
+                            <field name="location_id" readonly="mms_ro_placement"/>
+                        </group>
+                        <group string="Lifecycle">
+                            <field name="mms_lifecycle_stage" readonly="1"/>
+                            <field name="mms_stage_date"/>
+                            <field name="mms_previous_stage" invisible="not mms_previous_stage"/>
+                            <field name="mms_auto_maintenance" invisible="not mms_auto_maintenance"/>
+                            <field name="acquisition_date" readonly="mms_ro_dates"/>
+                            <field name="installation_date" readonly="mms_ro_dates"/>
+                            <field name="commissioning_date" readonly="mms_ro_dates"/>
+                            <field name="mms_decommissioning_date" readonly="mms_ro_dates"/>
+                            <field name="mms_disposal_method" readonly="mms_ro_disposal"/>
+                            <field name="mms_disposal_date" readonly="mms_ro_dates"/>
+                        </group>
+                    </group>
+                    <group string="Warranty and Service Contract">
+                        <group>
+                            <field name="warranty_start_date" readonly="mms_ro_warranty"/>
+                            <field name="warranty_date" string="Warranty Expiration" readonly="mms_ro_warranty"/>
+                        </group>
+                        <group>
+                            <field name="amc_start_date" readonly="mms_ro_amc"/>
+                            <field name="amc_end_date" readonly="mms_ro_amc"/>
+                            <field name="amc_vendor_id" readonly="mms_ro_amc"/>
+                            <field name="amc_reference" readonly="mms_ro_amc"/>
+                        </group>
+                    </group>
+                    <group string="Request and Receipt">
+                        <group>
+                            <field name="mms_request_id" invisible="not mms_request_id"/>
+                            <field name="mms_approved_budget" invisible="not mms_request_id"/>
+                            <field name="mms_variance_approved_amount" invisible="not mms_variance_approved_amount"/>
+                        </group>
+                        <group>
+                            <field name="mms_receipt_status" invisible="not mms_receipt_status"/>
+                            <field name="mms_checklist_progress" invisible="not mms_checklist_progress"/>
+                        </group>
+                    </group>
+                    <separator string="Lifecycle History"/>
+                    <field name="mms_lifecycle_log_ids" readonly="1">
+                        <list create="0" edit="0" delete="0"
+                              decoration-info="trigger == 'automatic'"
+                              decoration-muted="trigger == 'registration'">
+                            <field name="effective_date"/>
+                            <field name="previous_stage"/>
+                            <field name="new_stage"/>
+                            <field name="trigger"/>
+                            <field name="changed_by_id"/>
+                            <field name="request_id" optional="show"/>
+                            <field name="reason"/>
+                            <field name="changed_at" optional="hide"/>
+                        </list>
+                    </field>
+                </page>
+                <page string="Checklist"
+                      name="mms_checklist"
+                      groups="it_maintenance.group_mms_user"
+                      invisible="not is_mms_asset or not mms_checklist_line_ids">
+                    <field name="mms_checklist_line_ids" invisible="1"/>
+                    <field name="mms_current_checklist_ids"
+                           context="{'form_view_ref': 'it_maintenance.mms_checklist_line_view_form'}">
+                        <list create="0" delete="0" decoration-success="state == 'done'" decoration-muted="state == 'na'">
+                            <field name="stage"/>
+                            <field name="name"/>
+                            <field name="group_id"/>
+                            <field name="mandatory"/>
+                            <field name="requires_attachment" optional="show"/>
+                            <field name="state" widget="badge"/>
+                            <field name="done_by_id" widget="many2one_avatar_user"/>
+                            <field name="done_at" optional="show"/>
+                            <field name="note" optional="hide"/>
+                            <field name="can_complete" column_invisible="1"/>
+                            <button name="action_done" type="object" string="Done" icon="fa-check"
+                                    invisible="not can_complete or requires_attachment"/>
+                        </list>
+                    </field>
+                    <p class="text-muted">Tasks that need evidence: open the task, attach the file, then press Mark Done.
+                        Earlier rounds are kept under Reporting.</p>
+                </page>
+                <page string="Activity Timeline"
+                      name="mms_activity_timeline"
+                      groups="it_maintenance.group_mms_user"
+                      invisible="not is_mms_asset">
+                    <field name="mms_event_ids" readonly="1">
+                        <list create="0" edit="0" delete="0"
+                              decoration-muted="event_type == 'handoff'"
+                              decoration-info="role == 'System'"
+                              decoration-warning="event_type == 'override'">
+                            <field name="event_at"/>
+                            <field name="event_type" widget="badge"/>
+                            <field name="summary"/>
+                            <field name="user_id" widget="many2one_avatar_user"/>
+                            <field name="role"/>
+                            <field name="assigned_user_ids" widget="many2many_avatar_user" optional="show"/>
+                            <field name="stage" optional="hide"/>
+                            <field name="details" optional="show"/>
+                            <field name="request_id" optional="hide"/>
+                        </list>
+                    </field>
+                </page>
+                <page string="Maintenance Plans"
+                      name="mms_maintenance_plans"
+                      groups="it_maintenance.group_mms_user"
+                      invisible="not is_mms_asset">
+                    <field name="mms_effective_plan_ids" readonly="1">
+                        <list>
+                            <field name="name"/>
+                            <field name="target_type"/>
+                            <field name="machine_group_id" optional="show"/>
+                            <field name="maintenance_team_id"/>
+                            <field name="technician_id"/>
+                            <field name="frequency_interval"/>
+                            <field name="frequency_unit"/>
+                            <field name="schedule_basis"/>
+                            <field name="next_maintenance_date"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="maintenance_equipment_view_list_mms" model="ir.ui.view">
+        <field name="name">maintenance.equipment.list.mms</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list/field[@name='name']" position="after">
+                <field name="mms_lifecycle_stage"
+                       optional="show"
+                       widget="badge"
+                       decoration-success="mms_lifecycle_stage == 'operational'"
+                       decoration-warning="mms_lifecycle_stage in ('under_maintenance', 'overhaul')"
+                       decoration-muted="mms_lifecycle_stage in ('decommissioned', 'disposed')"
+                       decoration-info="mms_lifecycle_stage in ('planned', 'procurement', 'received', 'installation', 'commissioning')"
+                       groups="it_maintenance.group_mms_user"/>
+                <field name="mms_machine_group_id"
+                       optional="show"
+                       groups="it_maintenance.group_mms_user"/>
+                <field name="mms_machine_type"
+                       optional="hide"
+                       groups="it_maintenance.group_mms_user"/>
+                <field name="mms_criticality"
+                       optional="show"
+                       groups="it_maintenance.group_mms_user"/>
+                <field name="mms_stage_date"
+                       optional="hide"
+                       groups="it_maintenance.group_mms_user"/>
+                <field name="mms_company_currency_id" column_invisible="1"/>
+                <field name="mms_cost_company"
+                       optional="hide"
+                       sum="Total"
+                       groups="maintenance.group_equipment_manager,it_maintenance.group_mms_procurement,it_maintenance.group_mms_finance,it_maintenance.group_mms_plant_head"/>
+            </xpath>
+        </field>
+    </record>
+
+    <record id="maintenance_equipment_view_search_mms" model="ir.ui.view">
+        <field name="name">maintenance.equipment.search.mms</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="inherit_id" ref="maintenance.hr_equipment_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search/field[@name='category_id']" position="after">
+                <field name="mms_lifecycle_stage"
+                       groups="it_maintenance.group_mms_user"/>
+                <field name="mms_machine_group_id"
+                       groups="it_maintenance.group_mms_user"/>
+                <field name="mms_machine_type"
+                       groups="it_maintenance.group_mms_user"/>
+                <field name="mms_production_line"
+                       groups="it_maintenance.group_mms_user"/>
+            </xpath>
+            <xpath expr="//search/group" position="inside">
+                <filter name="group_mms_lifecycle_stage"
+                        string="Machinery Lifecycle Stage"
+                        domain="[]"
+                        context="{'group_by': 'mms_lifecycle_stage'}"
+                        groups="it_maintenance.group_mms_user"/>
+                <filter name="group_mms_machine_group"
+                        string="Machine Group"
+                        domain="[]"
+                        context="{'group_by': 'mms_machine_group_id'}"
+                        groups="it_maintenance.group_mms_user"/>
+                <filter name="group_mms_criticality"
+                        string="Operational Criticality"
+                        domain="[]"
+                        context="{'group_by': 'mms_criticality'}"
+                        groups="it_maintenance.group_mms_user"/>
+            </xpath>
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="mms_machinery"
+                        string="Manufacturing Machinery"
+                        domain="[('is_mms_asset', '=', True)]"
+                        groups="it_maintenance.group_mms_user"/>
+                <filter name="mms_in_service"
+                        string="In Service"
+                        domain="[('mms_lifecycle_stage', 'in', ('operational', 'standby', 'under_maintenance'))]"
+                        groups="it_maintenance.group_mms_user"/>
+                <filter name="mms_out_of_production"
+                        string="Out of Production"
+                        domain="[('mms_lifecycle_stage', 'in', ('under_maintenance', 'overhaul'))]"
+                        groups="it_maintenance.group_mms_user"/>
+                <filter name="mms_critical"
+                        string="High / Critical"
+                        domain="[('mms_criticality', 'in', ('high', 'critical'))]"
+                        groups="it_maintenance.group_mms_user"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Lifecycle board: one column per stage. Dragging is disabled because
+         every change must go through the reasoned stage wizard. -->
+    <record id="maintenance_equipment_view_kanban_mms_lifecycle" model="ir.ui.view">
+        <field name="name">maintenance.equipment.kanban.mms.lifecycle</field>
+        <field name="model">maintenance.equipment</field>
+        <field name="priority">99</field>
+        <field name="arch" type="xml">
+            <kanban default_group_by="mms_lifecycle_stage" records_draggable="0"
+                    group_create="0" group_delete="0" group_edit="0" quick_create="0">
+                <field name="mms_criticality"/>
+                <templates>
+                    <t t-name="card">
+                        <field name="name" class="fw-bold"/>
+                        <div class="text-muted">
+                            <field name="mms_machine_group_id"/>
+                        </div>
+                        <div>
+                            <field name="mms_manufacturer"/> <field name="mms_model_number"/>
+                        </div>
+                        <footer>
+                            <field name="mms_criticality" widget="badge"
+                                   decoration-danger="mms_criticality == 'critical'"
+                                   decoration-warning="mms_criticality == 'high'"/>
+                            <field name="maintenance_open_count" widget="badge"
+                                   invisible="not maintenance_open_count"/>
+                            <field name="technician_user_id" widget="many2one_avatar_user" class="ms-auto"/>
+                        </footer>
+                    </t>
+                </templates>
+            </kanban>
+        </field>
+    </record>
+
+    <record id="mms_machinery_equipment_action" model="ir.actions.act_window">
+        <field name="name">Machinery Assets</field>
+        <field name="res_model">maintenance.equipment</field>
+        <field name="view_mode">list,kanban,form</field>
+        <field name="search_view_id" ref="maintenance_equipment_view_search_mms"/>
+        <field name="domain">[('is_mms_asset', '=', True)]</field>
+        <field name="context">{'default_is_mms_asset': True}</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Register your first machine</p>
+            <p>Name, machine type, criticality, company and maintenance team are
+               required. The machine starts in Planned and moves through the
+               lifecycle with a reason for every change.</p>
+        </field>
+    </record>
+
+    <record id="mms_machinery_lifecycle_board_action" model="ir.actions.act_window">
+        <field name="name">Lifecycle Board</field>
+        <field name="res_model">maintenance.equipment</field>
+        <field name="view_mode">kanban,list,form</field>
+        <field name="view_id" ref="maintenance_equipment_view_kanban_mms_lifecycle"/>
+        <field name="search_view_id" ref="maintenance_equipment_view_search_mms"/>
+        <field name="domain">[('is_mms_asset', '=', True)]</field>
+        <field name="context">{'default_is_mms_asset': True}</field>
+    </record>
+
+    <!-- Lifecycle history (audit) -->
+    <record id="mms_machinery_lifecycle_log_view_list" model="ir.ui.view">
+        <field name="name">mms.machinery.lifecycle.log.list</field>
+        <field name="model">mms.machinery.lifecycle.log</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0"
+                  decoration-info="trigger == 'automatic'"
+                  decoration-muted="trigger == 'registration'">
+                <field name="changed_at"/>
+                <field name="effective_date"/>
+                <field name="equipment_id"/>
+                <field name="machine_group_id" optional="show"/>
+                <field name="previous_stage"/>
+                <field name="new_stage"/>
+                <field name="trigger"/>
+                <field name="changed_by_id"/>
+                <field name="request_id" optional="hide"/>
+                <field name="reason"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="mms_machinery_lifecycle_log_view_search" model="ir.ui.view">
+        <field name="name">mms.machinery.lifecycle.log.search</field>
+        <field name="model">mms.machinery.lifecycle.log</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="equipment_id"/>
+                <field name="machine_group_id"/>
+                <field name="changed_by_id"/>
+                <field name="reason"/>
+                <filter name="manual" string="Manual" domain="[('trigger', '=', 'manual')]"/>
+                <filter name="automatic" string="Automatic" domain="[('trigger', '=', 'automatic')]"/>
+                <group>
+                    <filter name="group_equipment" string="Machine" context="{'group_by': 'equipment_id'}"/>
+                    <filter name="group_new_stage" string="New Stage" context="{'group_by': 'new_stage'}"/>
+                    <filter name="group_trigger" string="Trigger" context="{'group_by': 'trigger'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="mms_machinery_lifecycle_log_action" model="ir.actions.act_window">
+        <field name="name">Lifecycle History</field>
+        <field name="res_model">mms.machinery.lifecycle.log</field>
+        <field name="view_mode">list</field>
+    </record>
+
+    <!-- Stage change wizard -->
+    <record id="mms_lifecycle_change_wizard_view_form" model="ir.ui.view">
+        <field name="name">mms.lifecycle.change.wizard.form</field>
+        <field name="model">mms.lifecycle.change.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Change Lifecycle Stage">
+                <group>
+                    <group>
+                        <field name="equipment_id"/>
+                        <field name="current_stage"/>
+                        <field name="new_stage"/>
+                    </group>
+                    <group>
+                        <field name="effective_date"/>
+                        <field name="allowed_stages" string="Allowed From Here"/>
+                    </group>
+                </group>
+                <div class="alert alert-danger" role="alert" invisible="not new_stage or is_allowed or role_blocked">
+                    This move is not allowed by the lifecycle. Choose one of the allowed stages.
+                </div>
+                <div class="alert alert-danger" role="alert" invisible="not role_blocked">
+                    Your role cannot make this move. It belongs to: <field name="stage_owners" class="d-inline"/>.
+                </div>
+                <field name="role_blocked" invisible="1"/>
+                <div class="alert alert-warning" role="alert" invisible="not missing_requirements">
+                    <strong>Complete these before confirming:</strong>
+                    <field name="missing_requirements" nolabel="1" class="d-block"/>
+                </div>
+                <div class="alert alert-danger" role="alert" invisible="not date_in_future">
+                    The effective date cannot be in the future. Record the change on the day it happens.
+                </div>
+                <field name="reason" placeholder="What happened? e.g. PO P00127 approved by plant head; GRN 0098, no transit damage."/>
+                <field name="is_allowed" invisible="1"/>
+                <field name="date_in_future" invisible="1"/>
+                <footer>
+                    <button name="action_confirm" type="object" string="Confirm" class="btn-primary"
+                            invisible="not is_allowed or missing_requirements or date_in_future"/>
+                    <button string="Cancel" special="cancel"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+</odoo>

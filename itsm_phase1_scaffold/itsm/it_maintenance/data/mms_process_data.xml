@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- ===== Reference numbers ====================================== -->
+        <record id="seq_mms_machinery_request" model="ir.sequence">
+            <field name="name">Machinery Request</field>
+            <field name="code">mms.machinery.request</field>
+            <field name="prefix">MR/%(year)s/</field>
+            <field name="padding">4</field>
+            <field name="company_id" eval="False"/>
+        </record>
+        <record id="seq_mms_receipt_inspection" model="ir.sequence">
+            <field name="name">Receipt Inspection</field>
+            <field name="code">mms.receipt.inspection</field>
+            <field name="prefix">RI/%(year)s/</field>
+            <field name="padding">4</field>
+            <field name="company_id" eval="False"/>
+        </record>
+
+        <!-- ===== Approval levels (Configuration > Approval Levels) ======= -->
+        <!-- New machine: always Maintenance Manager then Plant Head; Finance
+             from 10 lakh; Managing Director from 50 lakh (company currency). -->
+        <record id="approval_new_technical" model="mms.approval.rule">
+            <field name="name">Technical review</field>
+            <field name="request_type">new_machine</field>
+            <field name="sequence">10</field>
+            <field name="group_id" ref="group_it_maintenance_manager"/>
+        </record>
+        <record id="approval_new_operations" model="mms.approval.rule">
+            <field name="name">Operational need</field>
+            <field name="request_type">new_machine</field>
+            <field name="sequence">20</field>
+            <field name="group_id" ref="group_mms_plant_head"/>
+        </record>
+        <record id="approval_new_finance" model="mms.approval.rule">
+            <field name="name">Budget and capex</field>
+            <field name="request_type">new_machine</field>
+            <field name="sequence">30</field>
+            <field name="group_id" ref="group_mms_finance"/>
+            <field name="min_amount">1000000</field>
+        </record>
+        <record id="approval_new_director" model="mms.approval.rule">
+            <field name="name">Managing Director</field>
+            <field name="request_type">new_machine</field>
+            <field name="sequence">40</field>
+            <field name="group_id" ref="group_mms_director"/>
+            <field name="min_amount">5000000</field>
+        </record>
+        <!-- Overhaul: Plant Head; Finance from 5 lakh. -->
+        <record id="approval_overhaul_operations" model="mms.approval.rule">
+            <field name="name">Plant Head</field>
+            <field name="request_type">overhaul</field>
+            <field name="sequence">10</field>
+            <field name="group_id" ref="group_mms_plant_head"/>
+        </record>
+        <record id="approval_overhaul_finance" model="mms.approval.rule">
+            <field name="name">Overhaul cost</field>
+            <field name="request_type">overhaul</field>
+            <field name="sequence">20</field>
+            <field name="group_id" ref="group_mms_finance"/>
+            <field name="min_amount">500000</field>
+        </record>
+        <!-- Decommission: Production Head then Plant Head. -->
+        <record id="approval_decommission_production" model="mms.approval.rule">
+            <field name="name">Production Head</field>
+            <field name="request_type">decommission</field>
+            <field name="sequence">10</field>
+            <field name="group_id" ref="group_mms_prod_head"/>
+        </record>
+        <record id="approval_decommission_plant" model="mms.approval.rule">
+            <field name="name">Plant Head</field>
+            <field name="request_type">decommission</field>
+            <field name="sequence">20</field>
+            <field name="group_id" ref="group_mms_plant_head"/>
+        </record>
+        <!-- Disposal: Finance decides method and value. -->
+        <record id="approval_disposal_finance" model="mms.approval.rule">
+            <field name="name">Finance: method and value</field>
+            <field name="request_type">disposal</field>
+            <field name="sequence">10</field>
+            <field name="group_id" ref="group_mms_finance"/>
+        </record>
+
+        <!-- ===== Stage checklists ======================================= -->
+        <record id="checklist_installation" model="mms.checklist.template">
+            <field name="name">Installation checklist</field>
+            <field name="stage">installation</field>
+        </record>
+        <record id="checklist_installation_1" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_installation"/>
+            <field name="sequence">10</field>
+            <field name="name">Foundation cured and site ready</field>
+            <field name="group_id" ref="group_it_maintenance_manager"/>
+        </record>
+        <record id="checklist_installation_2" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_installation"/>
+            <field name="sequence">20</field>
+            <field name="name">Utilities available: power, compressed air, water</field>
+            <field name="group_id" ref="group_it_maintenance_technician"/>
+        </record>
+        <record id="checklist_installation_3" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_installation"/>
+            <field name="sequence">30</field>
+            <field name="name">Machine placed, levelled and anchored</field>
+            <field name="group_id" ref="group_it_maintenance_technician"/>
+        </record>
+        <record id="checklist_installation_4" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_installation"/>
+            <field name="sequence">40</field>
+            <field name="name">Electrical and pneumatic hook-up, earthing checked</field>
+            <field name="group_id" ref="group_it_maintenance_technician"/>
+        </record>
+        <record id="checklist_installation_5" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_installation"/>
+            <field name="sequence">50</field>
+            <field name="name">Guards fitted and LOTO points labelled</field>
+            <field name="group_id" ref="group_mms_ehs"/>
+        </record>
+        <record id="checklist_installation_6" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_installation"/>
+            <field name="sequence">60</field>
+            <field name="name">Vendor installation report attached</field>
+            <field name="group_id" ref="group_it_maintenance_manager"/>
+            <field name="requires_attachment" eval="True"/>
+        </record>
+        <record id="checklist_installation_7" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_installation"/>
+            <field name="sequence">70</field>
+            <field name="name">PLC / network connection</field>
+            <field name="group_id" ref="group_it_maintenance_technician"/>
+            <field name="mandatory" eval="False"/>
+        </record>
+
+        <record id="checklist_commissioning" model="mms.checklist.template">
+            <field name="name">Commissioning checklist</field>
+            <field name="stage">commissioning</field>
+        </record>
+        <record id="checklist_commissioning_1" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_commissioning"/>
+            <field name="sequence">10</field>
+            <field name="name">No-load and load trials</field>
+            <field name="group_id" ref="group_it_maintenance_technician"/>
+        </record>
+        <record id="checklist_commissioning_2" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_commissioning"/>
+            <field name="sequence">20</field>
+            <field name="name">Calibration certificate</field>
+            <field name="group_id" ref="group_mms_quality"/>
+            <field name="requires_attachment" eval="True"/>
+        </record>
+        <record id="checklist_commissioning_3" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_commissioning"/>
+            <field name="sequence">30</field>
+            <field name="name">Interlock and emergency-stop tests</field>
+            <field name="group_id" ref="group_mms_ehs"/>
+        </record>
+        <record id="checklist_commissioning_4" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_commissioning"/>
+            <field name="sequence">40</field>
+            <field name="name">Trial run and first-article approval</field>
+            <field name="group_id" ref="group_mms_quality"/>
+        </record>
+        <record id="checklist_commissioning_5" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_commissioning"/>
+            <field name="sequence">50</field>
+            <field name="name">Operator training recorded</field>
+            <field name="group_id" ref="group_mms_prod_supervisor"/>
+        </record>
+        <record id="checklist_commissioning_6" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_commissioning"/>
+            <field name="sequence">60</field>
+            <field name="name">Production handover accepted</field>
+            <field name="group_id" ref="group_mms_prod_head"/>
+        </record>
+
+        <record id="checklist_standby" model="mms.checklist.template">
+            <field name="name">Standby preservation</field>
+            <field name="stage">standby</field>
+        </record>
+        <record id="checklist_standby_1" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_standby"/>
+            <field name="sequence">10</field>
+            <field name="name">Machine covered and protected from dust</field>
+            <field name="group_id" ref="group_it_maintenance_technician"/>
+            <field name="mandatory" eval="False"/>
+        </record>
+        <record id="checklist_standby_2" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_standby"/>
+            <field name="sequence">20</field>
+            <field name="name">Slideways and spindles lubricated for storage</field>
+            <field name="group_id" ref="group_it_maintenance_technician"/>
+            <field name="mandatory" eval="False"/>
+        </record>
+        <record id="checklist_standby_3" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_standby"/>
+            <field name="sequence">30</field>
+            <field name="name">Periodic run scheduled in a preventive plan</field>
+            <field name="group_id" ref="group_it_maintenance_manager"/>
+            <field name="mandatory" eval="False"/>
+        </record>
+
+        <record id="checklist_decommission" model="mms.checklist.template">
+            <field name="name">Decommissioning isolation</field>
+            <field name="stage">decommissioned</field>
+        </record>
+        <record id="checklist_decommission_1" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_decommission"/>
+            <field name="sequence">10</field>
+            <field name="name">LOTO applied and all energy isolated</field>
+            <field name="group_id" ref="group_mms_ehs"/>
+        </record>
+        <record id="checklist_decommission_2" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_decommission"/>
+            <field name="sequence">20</field>
+            <field name="name">Power, air and water disconnected</field>
+            <field name="group_id" ref="group_it_maintenance_technician"/>
+        </record>
+        <record id="checklist_decommission_3" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_decommission"/>
+            <field name="sequence">30</field>
+            <field name="name">Oils and coolants drained and disposed of</field>
+            <field name="group_id" ref="group_it_maintenance_technician"/>
+        </record>
+        <record id="checklist_decommission_4" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_decommission"/>
+            <field name="sequence">40</field>
+            <field name="name">Machine removed from the line</field>
+            <field name="group_id" ref="group_it_maintenance_manager"/>
+        </record>
+        <record id="checklist_decommission_5" model="mms.checklist.template.line">
+            <field name="template_id" ref="checklist_decommission"/>
+            <field name="sequence">50</field>
+            <field name="name">PLC / HMI data wiped</field>
+            <field name="group_id" ref="group_it_maintenance_technician"/>
+        </record>
+
+        <!-- ===== Scheduled jobs ========================================= -->
+        <record id="ir_cron_mms_sla_escalation" model="ir.cron">
+            <field name="name">MMS: Escalate Late Breakdowns (SLA)</field>
+            <field name="model_id" ref="maintenance.model_maintenance_request"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_mms_sla_escalation()</field>
+            <field name="interval_number">15</field>
+            <field name="interval_type">minutes</field>
+            <field name="active" eval="True"/>
+        </record>
+        <record id="ir_cron_mms_expiry_alerts" model="ir.cron">
+            <field name="name">MMS: Warranty and AMC Expiry Alerts</field>
+            <field name="model_id" ref="maintenance.model_maintenance_equipment"/>
+            <field name="state">code</field>
+            <field name="code">model._cron_mms_expiry_alerts()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active" eval="True"/>
+        </record>
+    </data>
+</odoo>

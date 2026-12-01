@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_it_service_root"
+              name="IT Services"
+              sequence="35"
+              groups="group_it_user"/>
+    <menuitem id="menu_it_service_catalog"
+              name="Service Configuration"
+              parent="menu_it_service_root"
+              sequence="10"
+              groups="group_it_manager"/>
+    <menuitem id="menu_it_service"
+              name="Services"
+              parent="menu_it_service_catalog"
+              action="action_it_service"
+              sequence="10"
+              groups="group_it_user"/>
+    <menuitem id="menu_it_category"
+              name="Categories"
+              parent="menu_it_service_catalog"
+              action="action_it_category"
+              sequence="20"
+              groups="group_it_manager"/>
+    <menuitem id="menu_it_priority_matrix"
+              name="Priority Matrix"
+              parent="menu_it_service_catalog"
+              action="action_it_priority_matrix"
+              sequence="30"
+              groups="group_it_manager"/>
+</odoo>

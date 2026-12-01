@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_it_asset"
+              name="IT Assets"
+              parent="maintenance.menu_maintenance_title"
+              action="action_it_asset"
+              sequence="5"
+              groups="group_it_asset_manager"/>
+</odoo>

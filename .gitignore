@@ -1,0 +1,8 @@
+﻿.venv/
+odoo/
+enterprise/
+odoo.conf
+*.log
+.test_enterprise_addons/
+__pycache__/
+*.pyc

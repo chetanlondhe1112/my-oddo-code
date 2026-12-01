@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_it_priority_matrix_list" model="ir.ui.view">
+        <field name="name">it.priority.matrix.list</field>
+        <field name="model">it.priority.matrix</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="impact"/>
+                <field name="urgency"/>
+                <field name="priority"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="active" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_it_priority_matrix_form" model="ir.ui.view">
+        <field name="name">it.priority.matrix.form</field>
+        <field name="model">it.priority.matrix</field>
+        <field name="arch" type="xml">
+            <form>
+                <sheet>
+                    <group>
+                        <field name="impact"/>
+                        <field name="urgency"/>
+                        <field name="priority"/>
+                        <field name="company_id" groups="base.group_multi_company"/>
+                        <field name="active"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_it_priority_matrix_search" model="ir.ui.view">
+        <field name="name">it.priority.matrix.search</field>
+        <field name="model">it.priority.matrix</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="impact"/>
+                <field name="urgency"/>
+                <field name="priority"/>
+                <filter name="active" string="Active" domain="[('active', '=', True)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_it_priority_matrix" model="ir.actions.act_window">
+        <field name="name">Priority Matrix</field>
+        <field name="res_model">it.priority.matrix</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="view_it_priority_matrix_search"/>
+        <field name="context">{'search_default_active': 1}</field>
+    </record>
+</odoo>

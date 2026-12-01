@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="it_maintenance_plan_view_list" model="ir.ui.view">
+        <field name="name">it.maintenance.plan.list</field>
+        <field name="model">it.maintenance.plan</field>
+        <field name="arch" type="xml">
+            <list string="Preventive Maintenance Plans">
+                <field name="name"/>
+                <field name="target_type"/>
+                <field name="equipment_id" optional="show"/>
+                <field name="machine_group_id" optional="show"/>
+                <field name="maintenance_team_id"/>
+                <field name="technician_id"/>
+                <field name="frequency_interval"/>
+                <field name="frequency_unit"/>
+                <field name="schedule_basis" optional="show"/>
+                <field name="lead_days" optional="hide"/>
+                <field name="next_maintenance_date"/>
+                <field name="last_generated_date" optional="show"/>
+                <field name="open_request_count" optional="hide"/>
+                <field name="active" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="it_maintenance_plan_view_form" model="ir.ui.view">
+        <field name="name">it.maintenance.plan.form</field>
+        <field name="model">it.maintenance.plan</field>
+        <field name="arch" type="xml">
+            <form string="Machinery Preventive Maintenance Plan">
+                <header>
+                    <button name="action_generate_now" type="object" string="Generate Due Request Now"
+                            class="btn-secondary" invisible="not active or not id"
+                            groups="it_maintenance.group_it_maintenance_manager"
+                            help="Create the work order(s) for the current due date now, if it is due (taking lead days into account), instead of waiting for the daily job."/>
+                </header>
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_requests" type="object" class="oe_stat_button" icon="fa-wrench">
+                            <field name="request_count" widget="statinfo" string="Requests"/>
+                        </button>
+                        <button name="action_view_requests" type="object" class="oe_stat_button" icon="fa-clock-o">
+                            <field name="open_request_count" widget="statinfo" string="Open"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Quarterly press inspection"/></h1>
+                    </div>
+                    <group>
+                        <group string="What">
+                            <field name="target_type" widget="radio" options="{'horizontal': true}"/>
+                            <field name="equipment_id" invisible="target_type != 'equipment'"
+                                   required="target_type == 'equipment'"/>
+                            <field name="machine_group_id" invisible="target_type != 'group'"
+                                   required="target_type == 'group'"/>
+                            <field name="target_equipment_count" invisible="target_type != 'group'"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                            <field name="maintenance_team_id"/>
+                            <field name="technician_id"/>
+                            <field name="priority" widget="priority"/>
+                        </group>
+                        <group string="When">
+                            <label for="frequency_interval" string="Repeat Every"/>
+                            <div class="o_row">
+                                <field name="frequency_interval"/>
+                                <field name="frequency_unit"/>
+                            </div>
+                            <field name="schedule_basis" widget="radio"
+                                   readonly="target_type == 'group'"/>
+                            <field name="next_maintenance_date" required="active"/>
+                            <field name="lead_days"/>
+                            <field name="duration_hours" widget="float_time"/>
+                            <field name="end_date"/>
+                            <field name="last_generated_date" readonly="1"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Work Instructions" name="instructions">
+                            <field name="instructions" placeholder="Describe the preventive work to perform, checks, torque values, lubricants, safety lock-out steps..."/>
+                        </page>
+                        <page string="Generated Requests" name="requests">
+                            <field name="request_ids" readonly="1">
+                                <list decoration-muted="archive" decoration-danger="not stage_id">
+                                    <field name="name"/>
+                                    <field name="equipment_id"/>
+                                    <field name="mms_plan_due_date"/>
+                                    <field name="schedule_date"/>
+                                    <field name="mms_reschedule_count" optional="show"/>
+                                    <field name="user_id"/>
+                                    <field name="stage_id"/>
+                                    <field name="archive" column_invisible="1"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+
+    <record id="it_maintenance_plan_view_search" model="ir.ui.view">
+        <field name="name">it.maintenance.plan.search</field>
+        <field name="model">it.maintenance.plan</field>
+        <field name="arch" type="xml">
+            <search string="Preventive Maintenance Plans">
+                <field name="name"/>
+                <field name="equipment_id"/>
+                <field name="machine_group_id"/>
+                <field name="technician_id"/>
+                <filter name="active" string="Active" domain="[('active', '=', True)]"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+                <separator/>
+                <filter name="due" string="Due" domain="[('next_maintenance_date', '&lt;=', context_today().strftime('%Y-%m-%d'))]"/>
+                <filter name="group_plans" string="Machine-Group Plans" domain="[('target_type', '=', 'group')]"/>
+                <filter name="completion_plans" string="After Completion" domain="[('schedule_basis', '=', 'completion')]"/>
+                <group>
+                    <filter name="group_machine_group" string="Machine Group" context="{'group_by': 'machine_group_id'}"/>
+                    <filter name="group_equipment" string="Machine" context="{'group_by': 'equipment_id'}"/>
+                    <filter name="group_team" string="Team" context="{'group_by': 'maintenance_team_id'}"/>
+                    <filter name="group_technician" string="Technician" context="{'group_by': 'technician_id'}"/>
+                    <filter name="group_frequency" string="Frequency" context="{'group_by': 'frequency_unit'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <record id="it_maintenance_plan_view_calendar" model="ir.ui.view">
+        <field name="name">it.maintenance.plan.calendar</field>
+        <field name="model">it.maintenance.plan</field>
+        <field name="arch" type="xml">
+            <calendar string="Preventive Maintenance Calendar" date_start="next_maintenance_date"
+                      color="maintenance_team_id" mode="month" quick_create="0">
+                <field name="name"/>
+                <field name="equipment_id"/>
+                <field name="machine_group_id"/>
+                <field name="technician_id"/>
+            </calendar>
+        </field>
+    </record>
+
+    <record id="it_maintenance_plan_action" model="ir.actions.act_window">
+        <field name="name">Preventive Maintenance Plans</field>
+        <field name="res_model">it.maintenance.plan</field>
+        <field name="view_mode">list,calendar,form</field>
+        <field name="search_view_id" ref="it_maintenance_plan_view_search"/>
+        <field name="context">{'search_default_active': 1}</field>
+    </record>
+    <record id="it_maintenance_plan_calendar_action" model="ir.actions.act_window">
+        <field name="name">Upcoming Plan Due Dates</field>
+        <field name="res_model">it.maintenance.plan</field>
+        <field name="view_mode">calendar,list,form</field>
+        <field name="view_id" ref="it_maintenance_plan_view_calendar"/>
+        <field name="search_view_id" ref="it_maintenance_plan_view_search"/>
+        <field name="context">{'search_default_active': 1}</field>
+    </record>
+</odoo>

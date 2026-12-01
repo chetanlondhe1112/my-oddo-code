@@ -1,0 +1,22 @@
+Custom modules : 18
+Standard deps  : account_asset, approvals, calendar, documents, helpdesk, helpdesk_fsm, helpdesk_timesheet, hr, knowledge, mail, maintenance, portal, project, purchase, resource, spreadsheet_dashboard, stock, web
+Install order  :
+   1. it_service_core
+   2. it_cmdb
+   3. it_contract
+   4. it_asset
+   5. it_service_desk
+   6. it_change
+   7. it_event_management
+   8. it_knowledge
+   9. it_problem
+  10. it_service_fsm
+  11. it_sla
+  12. it_major_incident
+  13. it_service_catalog
+  14. it_software_asset
+  15. it_service_ai
+  16. it_service_integration
+  17. it_service_reporting
+  18. it_service_suite
+RESULT: PASS

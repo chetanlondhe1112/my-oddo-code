@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mms_machine_group_view_list" model="ir.ui.view">
+        <field name="name">mms.machine.group.list</field>
+        <field name="model">mms.machine.group</field>
+        <field name="arch" type="xml">
+            <list string="Machine Groups">
+                <field name="sequence" widget="handle"/>
+                <field name="code"/>
+                <field name="name"/>
+                <field name="maintenance_team_id"/>
+                <field name="technician_user_id" widget="many2one_avatar_user"/>
+                <field name="equipment_count" string="Machines"/>
+                <field name="plan_count" string="Plans"/>
+                <field name="open_request_count" string="Open Work"/>
+                <field name="company_id" groups="base.group_multi_company" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="mms_machine_group_view_form" model="ir.ui.view">
+        <field name="name">mms.machine.group.form</field>
+        <field name="model">mms.machine.group</field>
+        <field name="arch" type="xml">
+            <form string="Machine Group">
+                <sheet>
+                    <div class="oe_button_box" name="button_box">
+                        <button name="action_view_equipment" type="object" class="oe_stat_button" icon="fa-cogs">
+                            <field name="equipment_count" widget="statinfo" string="Machines"/>
+                        </button>
+                        <button name="action_view_plans" type="object" class="oe_stat_button" icon="fa-calendar">
+                            <field name="plan_count" widget="statinfo" string="Group Plans"/>
+                        </button>
+                        <button name="action_view_requests" type="object" class="oe_stat_button" icon="fa-wrench">
+                            <field name="open_request_count" widget="statinfo" string="Open Work"/>
+                        </button>
+                    </div>
+                    <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
+                    <field name="active" invisible="1"/>
+                    <div class="oe_title">
+                        <label for="name"/>
+                        <h1><field name="name" placeholder="e.g. Press Line A"/></h1>
+                    </div>
+                    <group>
+                        <group>
+                            <field name="code" placeholder="e.g. PLA"/>
+                            <field name="company_id" groups="base.group_multi_company"/>
+                        </group>
+                        <group>
+                            <field name="maintenance_team_id"/>
+                            <field name="technician_user_id"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Machines" name="machines">
+                            <field name="equipment_ids" readonly="1">
+                                <list>
+                                    <field name="name"/>
+                                    <field name="serial_no"/>
+                                    <field name="mms_criticality"/>
+                                    <field name="mms_lifecycle_stage" widget="badge"/>
+                                    <field name="technician_user_id"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Description" name="description">
+                            <field name="description" placeholder="Scope of this group, shared utilities, shutdown windows..."/>
+                        </page>
+                    </notebook>
+                </sheet>
+                <chatter/>
+            </form>
+        </field>
+    </record>
+    <record id="mms_machine_group_view_search" model="ir.ui.view">
+        <field name="name">mms.machine.group.search</field>
+        <field name="model">mms.machine.group</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name" filter_domain="['|', ('name', 'ilike', self), ('code', 'ilike', self)]"/>
+                <field name="maintenance_team_id"/>
+                <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="mms_machine_group_action" model="ir.actions.act_window">
+        <field name="name">Machine Groups</field>
+        <field name="res_model">mms.machine.group</field>
+        <field name="view_mode">list,form</field>
+        <field name="help" type="html">
+            <p class="o_view_nocontent_smiling_face">Create a machine group</p>
+            <p>Group machines that are maintained together, such as a press line
+               or plant utilities, and schedule one preventive plan for all of them.</p>
+        </field>
+    </record>
+
+    <record id="maintenance_team_view_form_mms" model="ir.ui.view">
+        <field name="name">maintenance.team.form.mms</field>
+        <field name="model">maintenance.team</field>
+        <field name="inherit_id" ref="maintenance.maintenance_team_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='member_ids']" position="after">
+                <label for="mms_reminder_days"/>
+                <div class="o_row">
+                    <field name="mms_reminder_days"/> days before scheduled work
+                </div>
+            </xpath>
+        </field>
+    </record>
+</odoo>
